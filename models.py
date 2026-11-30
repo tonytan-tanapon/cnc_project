@@ -458,14 +458,26 @@ class RawBatch(Base):
 
     
 
-    __table_args__ = (
-        UniqueConstraint("material_id", "batch_no", "supplier_id", name="uq_batch_material_supplier"),
-        Index("ix_raw_batches_mat_recv", "material_id", "received_at"),
-        Index("ix_raw_batches_supplier", "supplier_id"),
-        Index("ix_raw_batches_po", "po_id"),
+    # __table_args__ = (
+    #     UniqueConstraint("material_id", "batch_no", "supplier_id", name="uq_batch_material_supplier"),
+    #     Index("ix_raw_batches_mat_recv", "material_id", "received_at"),
+    #     Index("ix_raw_batches_supplier", "supplier_id"),
+    #     Index("ix_raw_batches_po", "po_id"),
        
     
-    )
+    # )
+    __table_args__ = (
+    UniqueConstraint(
+        "material_id",
+        "batch_no",
+        "supplier_id",
+        "size_text",
+        name="uq_batch_material_supplier_size"
+    ),
+    Index("ix_raw_batches_mat_recv", "material_id", "received_at"),
+    Index("ix_raw_batches_supplier", "supplier_id"),
+    Index("ix_raw_batches_po", "po_id"),
+)
 
     def __repr__(self):
         return f"<RawBatch(material_id={self.material_id}, batch_no={self.batch_no})>"

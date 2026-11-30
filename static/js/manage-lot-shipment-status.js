@@ -1673,6 +1673,8 @@ function applyFilter() {
     document.querySelector('input[name="lot_status"]:checked')?.value || "";
 
   table.clearFilter(true);
+  // Hide PO P108322
+table.addFilter("po_number", "!=", "P108322");
 
   // if (q) {
   //   table.addFilter(
