@@ -95,16 +95,40 @@ function makeColumns() {
 
   return [
 
+    // {
+    //   title: "Lot",
+    //   field: "lot_no",
+    //   width: 100,
+    //   sorter: (a, b) =>
+    //     String(a ?? "").localeCompare(String(b ?? ""), undefined, {
+    //       numeric: true,
+    //       sensitivity: "base",
+    //     }),
+    // },
     {
-      title: "Lot",
-      field: "lot_no",
-      width: 100,
-      sorter: (a, b) =>
-        String(a ?? "").localeCompare(String(b ?? ""), undefined, {
-          numeric: true,
-          sensitivity: "base",
-        }),
-    },
+  title: "Lot",
+  field: "lot_no",
+  width: 100,
+
+  sorter: (a, b) =>
+    String(a ?? "").localeCompare(String(b ?? ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+
+  formatter: (cell) => {
+    const { lot_id, lot_no } = cell.getRow().getData();
+
+    const link = document.createElement("a");
+    link.href = `/static/traveler-detail.html?lot_id=${lot_id}`;
+    link.textContent = lot_no;
+    link.style.color = "#0d6efd";
+    link.style.textDecoration = "underline";
+    link.target = "_blank";
+
+    return link;
+  },
+},
 
     {
       title: "Part",
@@ -122,7 +146,23 @@ function makeColumns() {
       field: "customer_no",
       width: 130,
     },
+    {
+      title: "Ship Date",
+      field: "ship_date",
+      width: 110,
+      hozAlign: "center",
+      formatter: (cell) => {
+        const value = cell.getValue();
+        if (!value) return "";
 
+        return new Date(value).toLocaleDateString("en-US", {
+          month: "2-digit",
+          day: "2-digit",
+          year: "2-digit",
+          timeZone: "America/Los_Angeles",
+        });
+      },
+    },
     {
       title: "Start<br>QTY",
       field: "qty_start",
@@ -269,7 +309,7 @@ function makeColumns() {
 
     },
 
-   
+
     // {
     //   title: "Scrap",
     //   field: "qty_scrap",
@@ -328,129 +368,86 @@ function makeColumns() {
     {
       title: "Container",
       field: "container",
-      width: 130,
-      editor: "list",
-      editorParams: {
-        values: {
-          "": "—",
+      width: 300,
 
-          egg: "Egg",
-          bag: "Bag",
-          box: "Box",
-          tray: "Tray",
-          rework: "Rework",
-          wip: "WIP",
-          mrb: "MRB"
-        },
-      },
+      formatter: (cell) => {
+        const current = cell.getValue() ?? "";
+        const wrapper = document.createElement("div");
 
-      cellEdited: async function (cell) {
-        const oldValue = cell.getOldValue();
-        const { lot_id } = cell.getRow().getData();
+        wrapper.style.cssText =
+          "display:flex; align-items:center; gap:12px; height:100%;";
 
-        try {
-          await jfetch(ENDPOINTS.adjust, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              lot_id,
-              container: cell.getValue() ?? "",
-            }),
+        for (const [value, text] of [
+          ["", "—"],
+          ["egg", "Egg"],
+          ["bag", "Bag"],
+          ["box", "Box"],
+          ["tray", "Tray"],
+          // ["wip", "WIP"],
+          // ["mrb", "MRB"],
+          // ["rework", "Rework"]
+        ]) {
+          const label = document.createElement("label");
+          label.style.cssText =
+            "display:flex; align-items:center; gap:4px; cursor:pointer;";
+
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.value = value;
+          radio.checked = current === value;
+
+          label.append(radio, document.createTextNode(text));
+          wrapper.append(label);
+
+          radio.addEventListener("click", (e) => e.stopPropagation());
+
+          radio.addEventListener("change", async () => {
+            const inputs = wrapper.querySelectorAll("input");
+            inputs.forEach((input) => {
+              input.disabled = true;
+            });
+
+            try {
+              const { lot_id } = cell.getRow().getData();
+
+              await jfetch(ENDPOINTS.adjust, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  lot_id,
+                  container: value,
+                }),
+              });
+            } catch (err) {
+              console.error("Container save failed:", err);
+
+              inputs.forEach((input) => {
+                input.checked = input.value === current;
+                input.disabled = false;
+              });
+
+              toast("Save failed");
+              return;
+            }
+
+            cell.setValue(value);
+            toast("Saved");
           });
-        } catch (err) {
-          console.error("Container save failed:", err);
-          cell.restoreOldValue();
-          toast("Save failed");
-          return;
         }
 
-        toast("Saved");
+        return wrapper;
       },
     },
 
-     countedColumn("Counted<br>Rework", "counted_rework_qty"),
+    countedColumn("Counted<br>Rework", "counted_rework_qty"),
 
     countedColumn("Counted<br>WIP", "counted_wip_qty"),
 
 
-
-    // {
-    //   title: "Container",
-    //   field: "container",
-    //   width: 230,
-
-    //   formatter: (cell) => {
-    //     const current = cell.getValue() ?? "";
-    //     const wrapper = document.createElement("div");
-
-    //     wrapper.style.cssText =
-    //       "display:flex; align-items:center; gap:12px; height:100%;";
-
-    //     for (const [value, text] of [
-    //       ["tray", "Tray"],
-    //       ["bag", "Bag"],
-    //       ["box", "Box"],
-    //       ["egg", "Egg"],
-    //       ["rework", "Rework"],
-    //       ["wip", "WIP"],
-    //       ["mrb", "MRB"]
-    //     ]) {
-    //       const label = document.createElement("label");
-    //       label.style.cssText =
-    //         "display:flex; align-items:center; gap:4px; cursor:pointer;";
-
-    //       const radio = document.createElement("input");
-    //       radio.type = "radio";
-    //       radio.value = value;
-    //       radio.checked = current === value;
-
-    //       label.append(radio, document.createTextNode(text));
-    //       wrapper.append(label);
-
-    //       radio.addEventListener("click", (e) => e.stopPropagation());
-
-    //       radio.addEventListener("change", async () => {
-    //         const inputs = wrapper.querySelectorAll("input");
-    //         inputs.forEach((input) => {
-    //           input.disabled = true;
-    //         });
-
-    //         try {
-    //           const { lot_id } = cell.getRow().getData();
-
-    //           await jfetch(ENDPOINTS.adjust, {
-    //             method: "POST",
-    //             headers: { "Content-Type": "application/json" },
-    //             body: JSON.stringify({
-    //               lot_id,
-    //               container: value,
-    //             }),
-    //           });
-    //         } catch (err) {
-    //           console.error("Container save failed:", err);
-
-    //           inputs.forEach((input) => {
-    //             input.checked = input.value === current;
-    //             input.disabled = false;
-    //           });
-
-    //           toast("Save failed");
-    //           return;
-    //         }
-
-    //         cell.setValue(value);
-    //         toast("Saved");
-    //       });
-    //     }
-
-    //     return wrapper;
-    //   },
-    // },
-
     {
       title: "Note",
       field: "note",
-      width: 250,
+      width: 400,
       editor: "input",
 
       cellEdited: async function (cell) {
@@ -626,18 +623,18 @@ function bindButtons() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-    initTable();
+  initTable();
 
-    bindSearch();
-    bindButtons();
+  bindSearch();
+  bindButtons();
 
-    // Get lot number from URL
-    const params = new URLSearchParams(window.location.search);
-    const lotNo = params.get("q");
+  // Get lot number from URL
+  const params = new URLSearchParams(window.location.search);
+  const lotNo = params.get("q");
 
-    if (lotNo && $("_q")) {
-        $("_q").value = lotNo;
-    }
+  if (lotNo && $("_q")) {
+    $("_q").value = lotNo;
+  }
 
-    await loadData();
+  await loadData();
 });

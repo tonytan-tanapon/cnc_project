@@ -124,11 +124,29 @@ function makeColumns() {
     //   hozAlign: "right",
     //   width: 90,
     // },
-     {
-  title: "Customer",
-  field: "customer_no",
-  width: 130,
-},
+    {
+      title: "Customer",
+      field: "customer_no",
+      width: 130,
+    },
+
+    {
+      title: "Ship Date",
+      field: "ship_date",
+      width: 110,
+      hozAlign: "center",
+      formatter: (cell) => {
+        const value = cell.getValue();
+        if (!value) return "";
+
+        return new Date(value).toLocaleDateString("en-US", {
+          month: "2-digit",
+          day: "2-digit",
+          year: "2-digit",
+          timeZone: "America/Los_Angeles",
+        });
+      },
+    },
     {
       title: "Prod<br>QTY",
       field: "qty_final",
@@ -377,7 +395,7 @@ function makeColumns() {
 
         for (const [value, text] of [
           ["", "—"],
-          ["egg", "Egg"],          
+          ["egg", "Egg"],
           ["bag", "Bag"],
           ["box", "Box"],
           ["tray", "Tray"],
@@ -437,16 +455,15 @@ function makeColumns() {
       },
     },
 
-     countedColumn("Counted<br>Rework", "counted_rework_qty"),
+    countedColumn("Counted<br>Rework", "counted_rework_qty"),
 
     countedColumn("Counted<br>WIP", "counted_wip_qty"),
 
 
-
-    {
+{
       title: "Note",
       field: "note",
-      width: 500,
+      width: 400,
       editor: "input",
 
       cellEdited: async function (cell) {

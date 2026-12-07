@@ -5,6 +5,12 @@ from fastapi import APIRouter, Depends,HTTPException
 from sqlalchemy.orm import Session
 from database import get_db  # or your session dependency
 from models import Part, RawMaterial, RawBatch, LotMaterialUse,Inventory
+from models import (
+    Inventory,
+    ProductionLot,
+    CustomerShipment,
+    CustomerShipmentItem,
+)
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from sqlalchemy import func, select, text
@@ -225,7 +231,30 @@ def get_inventory(
         .all()
     )
     shipped_by_lot = dict(
-        db.query(CustomerShipmentItem.lot_id, func.sum(CustomerShipmentItem.qty))
+            db.query(
+                CustomerShipmentItem.lot_id,
+                func.sum(CustomerShipmentItem.qty),
+            )
+            .filter(
+                CustomerShipmentItem.lot_id.in_(
+                    [inv.lot_id for inv in rows]
+                )
+            )
+            .group_by(CustomerShipmentItem.lot_id)
+            .all()
+        )
+    ship_date_by_lot = dict(
+        db.query(
+            CustomerShipmentItem.lot_id,
+            func.max(CustomerShipment.shipped_at),
+        )
+        .join(CustomerShipmentItem.shipment)
+        .filter(
+            CustomerShipmentItem.lot_id.in_(
+                [inv.lot_id for inv in rows]
+            ),
+            CustomerShipment.shipped_at.isnot(None),
+        )
         .group_by(CustomerShipmentItem.lot_id)
         .all()
     )
@@ -271,6 +300,7 @@ def get_inventory(
         )
         result.append({
             **inventory_to_dict(inv),
+            "ship_date": ship_date_by_lot.get(lot.id),
             "qty_on_hand": float(on_hand_qty),
             "qty_start": float(qty_start) if qty_start is not None else None,
             "qty_final": float(qty_final) if qty_final is not None else None,
@@ -397,8 +427,9 @@ def adjust_inventory(
     # When saving Counted QTY, default an empty container to box
     if data.counted_qty is not None and not (inv.container or "").strip():
         # inv.container = "box"
-        inv.container = "bag"
+        # inv.container = "bag"
         # inv.container = "tray"
+        inv.inventory_status = ""
 
 
     if data.counted_rework_qty is not None:
