@@ -289,7 +289,10 @@ function ensureHeaderButtons() {
   console.log("✅ Header buttons added");
 }
 
+let compositeRequestId = 0;
+
 async function loadCompositeLots() {
+  const requestId = ++compositeRequestId;
   const box = $("compositeLots");
 
   if (!box) return;
@@ -304,8 +307,13 @@ async function loadCompositeLots() {
 
   try {
     const rows = await jfetch(
-  `/lots/${encodeURIComponent(lotId)}/composite-lots`
-);
+      `/lots/${encodeURIComponent(lotId)}/composite-lots`
+    );
+
+    // Ignore outdated requests
+    if (requestId !== compositeRequestId) return;
+
+    box.replaceChildren();
 
     const compositeLots = new Map();
 
@@ -317,7 +325,7 @@ async function loadCompositeLots() {
         r.part_no &&
         r.part_no !== partNo
       ) {
-        compositeLots.set(r.lot_id, r);
+        compositeLots.set(Number(r.lot_id), r);
       }
     }
 
@@ -3573,7 +3581,7 @@ async function loadLotDetail() {
     );
 
     checkDueDate();
-    loadCompositeLots();
+    await  loadCompositeLots();
 
   } catch (err) {
 
