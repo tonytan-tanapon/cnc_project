@@ -17,7 +17,7 @@ from database import SessionLocal, engine, get_db
 from apscheduler.schedulers.background import BackgroundScheduler
 from services.pay_period_auto import ensure_next_pay_period
 from services.traveler_close_auto import run_traveler_close
-from databaseExport import database_backup
+from databaseExport import code_backup, database_backup
 from database_import import update_lot_shippment
 import os
 
@@ -30,7 +30,9 @@ import os
 app = FastAPI(title="MFG API", version="1.0")
 
 
-scheduler = BackgroundScheduler()
+scheduler = BackgroundScheduler(
+    timezone="America/Los_Angeles"
+)
 
 @app.on_event("startup")
 def start_scheduler():
@@ -53,7 +55,7 @@ def start_scheduler():
     scheduler.add_job(
         run_traveler_close,
         "cron",
-        day_of_week="mon-fri",
+        # day_of_week="mon-fri",
         hour=1,
         minute=0,
         id="traveler_close"
@@ -71,11 +73,23 @@ def start_scheduler():
     scheduler.add_job(
         database_backup,
         "cron",
-        day_of_week="mon-fri",
+        # day_of_week="mon-fri",
         hour=1,
         minute=0,
         id="database_export",
-        replace_existing=True
+        replace_existing=True,
+        max_instances=1
+    )
+
+    scheduler.add_job(
+        code_backup,
+        "cron",
+        # day_of_week="mon-fri",
+        hour=1,
+        minute=30,
+        id="code_backup",
+        replace_existing=True,
+        max_instances=1
     )
     scheduler.start()
     ensure_next_pay_period()
