@@ -8,7 +8,7 @@ def database_backup():
     DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
     SCHEMA = "public"
     BASE_DIR = Path(r"C:\Users\TPSERVER\backup")
-    BASE_DIR2 = Path(r"Z:\Topnotch Group\Public\Testing APP\database_backup")
+    BASE_DIR2 = Path(r"Z:\Public\backupDataServer\Database backup")
     # ---------------------------------------
 
     # Folder format: YYYYMMDDHHMM
@@ -32,3 +32,26 @@ def database_backup():
 
     print(f"✅ Backup completed → {OUTPUT_DIR}")
     print(f"✅ Backup completed → {OUTPUT_DIR2}")
+
+    cleanup_old_backups(BASE_DIR, 30)
+    cleanup_old_backups(BASE_DIR2, 90)
+
+
+import shutil
+from datetime import datetime, timedelta
+
+def cleanup_old_backups(base_dir, retention_days):
+    cutoff = datetime.now() - timedelta(days=retention_days)
+
+    for folder in base_dir.iterdir():
+        if not folder.is_dir():
+            continue
+
+        try:
+            backup_date = datetime.strptime(folder.name, "%Y%m%d%H%M")
+        except ValueError:
+            continue
+
+        if backup_date < cutoff:
+            shutil.rmtree(folder)
+            print(f"🗑️ Removed old backup: {folder}")
