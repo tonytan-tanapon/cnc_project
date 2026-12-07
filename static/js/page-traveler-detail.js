@@ -2755,9 +2755,11 @@ function initStepsTable() {
       },
 
 
-      {
-        title: "Supplier/Note",
-        width: 200,
+     {
+  title: "Supplier/Note",
+  width: 200,
+  variableHeight: true,
+  cssClass: "supplier-note-cell",
 
         formatter: function (cell) {
 
