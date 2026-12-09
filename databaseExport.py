@@ -1,3 +1,10 @@
+
+    # # ---------------- CONFIG ----------------
+    # DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+    # SCHEMA = "public"
+    # BASE_DIR = Path(r"C:\Users\TPSERVER\backup")
+    # BASE_DIR2 = Path(r"Z:\Topnotch Group\Public\Testing APP\database_backup")
+    # ---------------------------------------
 import os
 import shutil
 import subprocess
@@ -12,7 +19,7 @@ def database_backup():
     print("Starting database backup...")
 
     # ---------------- CONFIG ----------------
-    DATABASE_URL = os.environ["DATABASE_URL"]
+    DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
     SCHEMA = "public"
 
     BASE_DIR = Path(r"C:\Users\TPSERVER\backup")
@@ -138,3 +145,6 @@ def code_backup():
     except subprocess.CalledProcessError as e:
         print(f"❌ Source code backup failed: {e}")
         raise
+
+# if __name__ == "__main__":
+#     database_backup()a
