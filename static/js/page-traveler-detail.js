@@ -632,45 +632,32 @@ function initHeaderAutocomplete() {
 }
 
 /* ---------- Traveler IO ---------- */
-
-async function setLotInProcess() {
+async function setLotStatus(status = "in_process") {
   if (!lotId) return;
 
   const now = new Date();
-
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
   const yy = String(now.getFullYear()).slice(-2);
 
-  const newNote = `${mm}/${dd}/${yy} ST issue`;
-
-  // Keep existing notes
+  const noteLabel = status === "completed" ? "From lot Completed" : "ST issue";
+const newNote = `${mm}/${dd}/${yy} ${noteLabel}`;
   const oldNote = $("notes").value.trim();
+  const note = oldNote ? `${oldNote}\n${newNote}` : newNote;
 
-  const note = oldNote
-    ? `${oldNote}\n${newNote}`
-    : newNote;
-
-  // Update database
   await jfetch(`/lots/${lotId}`, {
     method: "PUT",
-    body: JSON.stringify({
-      status: "in_process",
-      note: note
-    })
+    body: JSON.stringify({ status, note })
   });
 
-  // Update UI
-  $("status").value = "in_process";
+  $("status").value = status;
   $("notes").value = note;
 
-  // Update local data
   if (originalLot?.all) {
-    originalLot.all.status = "in_process";
+    originalLot.all.status = status;
     originalLot.all.note = note;
   }
 }
-
 async function fillTraveler(t) {
 
   console.log("🔥 fillTraveler called", t);
@@ -2763,11 +2750,11 @@ function initStepsTable() {
       },
 
 
-     {
-  title: "Supplier/Note",
-  width: 200,
-  variableHeight: true,
-  cssClass: "supplier-note-cell",
+      {
+        title: "Supplier/Note",
+        width: 200,
+        variableHeight: true,
+        cssClass: "supplier-note-cell",
 
         formatter: function (cell) {
 
@@ -3581,7 +3568,7 @@ async function loadLotDetail() {
     );
 
     checkDueDate();
-    await  loadCompositeLots();
+    await loadCompositeLots();
 
   } catch (err) {
 
@@ -3731,7 +3718,7 @@ async function handleImportFile(e) {
 
     const result = await res.json();
 
-    await setLotInProcess();
+    await setLotStatus();
 
     toast(`Imported ${result.count || 0} steps`);
 
@@ -3897,7 +3884,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             })
           }
         );
-        await setLotInProcess();
+
+        const copiedQty = Number(fromLotQTY);
+
+        const fromLotInput = $("from_lot");
+        const fromLotQtyInput = $("from_lot_qty");
+
+        if (fromLotInput) fromLotInput.value = fromLot;
+        if (fromLotQtyInput) fromLotQtyInput.value = String(copiedQty);
+
+        if (originalLot?.all) {
+          originalLot.all.from_lot = fromLot;
+          originalLot.all.from_lot_qty = copiedQty;
+        }
+
+        await setLotStatus("completed");
+        toast("Steps copied");
+        await reloadSteps();
+        await setLotStatus("completed");
         toast("Steps copied");
 
         await reloadSteps();
@@ -3948,7 +3952,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       );
 
-      await setLotInProcess();
+      await setLotStatus();
 
       toast("From Blank completed");
 
@@ -4028,7 +4032,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         { method: "POST" }
       );
 
-      await setLotInProcess();
+      await setLotStatus();
 
 
       toast("Latest template applied");
