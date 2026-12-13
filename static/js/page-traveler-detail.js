@@ -3901,10 +3901,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         await setLotStatus("completed");
         toast("Steps copied");
         await reloadSteps();
-        await setLotStatus("completed");
-        toast("Steps copied");
+        // await setLotStatus("completed");
+        // toast("Steps copied");
 
-        await reloadSteps();
+        // await reloadSteps();
 
       } catch (err) {
 
