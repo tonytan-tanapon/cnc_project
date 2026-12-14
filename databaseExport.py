@@ -22,8 +22,8 @@ def database_backup():
     DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
     SCHEMA = "public"
 
-    BASE_DIR = Path(r"C:\Users\TPSERVER\backup")
-    BASE_DIR2 = Path(r"Z:\Topnotch Group\Public\backupDataServer\Database backup")
+    BASE_DIR = Path(r"C:\Users\TPSERVER\backup\databaseBackup")
+    BASE_DIR2 = Path(r"Z:\Topnotch Group\Public\backupDataServer\DatabaseBackup")
 
     PG_DUMP = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
     PG_RESTORE = r"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe"
@@ -97,7 +97,7 @@ def database_backup():
 
         # 5. Remove old backups
         cleanup_old_backups(BASE_DIR, 30)
-        cleanup_old_backups(BASE_DIR2, 90)
+        cleanup_old_backups(BASE_DIR2, 30)
 
     except Exception as e:
         print(f"❌ Database backup failed: {e}")
@@ -146,5 +146,89 @@ def code_backup():
         print(f"❌ Source code backup failed: {e}")
         raise
 
+
+def excel_backup():
+    print("Starting Excel backup...")
+
+    BASE_DIR = Path(r"C:\Users\TPSERVER\backup\excelBackup")
+    FOLDER_NAME = datetime.now().strftime("%Y%m%d")
+
+    backup_paths = [
+        (
+            Path(r"Z:\Topnotch Group\Public\Data Base & Inventory Stock"),
+            BASE_DIR / FOLDER_NAME / "Data Base & Inventory Stock"
+        ),
+        (
+            Path(r"Z:\Topnotch Group\Public\2027"),
+            BASE_DIR / FOLDER_NAME / "2027"
+        )
+    ]
+
+    errors = []
+
+    for source, destination in backup_paths:
+
+        try:
+            if not source.is_dir():
+                raise FileNotFoundError(f"Source not found: {source}")
+
+            destination.mkdir(parents=True, exist_ok=True)
+
+            print(f"Copying: {source}")
+
+            result = subprocess.run(
+                [
+                    "robocopy",
+                    str(source),
+                    str(destination),
+                    "/E",
+                    "/Z",
+                    "/R:3",
+                    "/W:5",
+                    "/COPY:DAT",
+                    "/DCOPY:DAT",
+                    "/XJ",
+                    "/NP"
+                ],
+                check=False
+            )
+
+            if result.returncode >= 8:
+                raise RuntimeError(
+                    f"Robocopy failed: {result.returncode}"
+                )
+
+            print(f"✅ Backup completed: {destination}")
+
+        except Exception as e:
+            print(f"❌ Backup failed: {e}")
+            errors.append(str(e))
+
+    if errors:
+        raise RuntimeError("; ".join(errors))
+
+    # Keep only today and yesterday
+    cutoff = datetime.now().date() - timedelta(days=1)
+
+    for folder in BASE_DIR.iterdir():
+
+        if not folder.is_dir() or folder.is_symlink():
+            continue
+
+        if len(folder.name) != 8 or not folder.name.isdigit():
+            continue
+
+        try:
+            backup_date = datetime.strptime(
+                folder.name, "%Y%m%d"
+            ).date()
+        except ValueError:
+            continue
+
+        if backup_date < cutoff:
+            shutil.rmtree(folder)
+            print(f"Removed old Excel backup: {folder}")
+
+    print("✅ Excel backup completed.")
 # if __name__ == "__main__":
 #     database_backup()a

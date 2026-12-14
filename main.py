@@ -17,7 +17,7 @@ from database import SessionLocal, engine, get_db
 from apscheduler.schedulers.background import BackgroundScheduler
 from services.pay_period_auto import ensure_next_pay_period
 from services.traveler_close_auto import run_traveler_close
-from databaseExport import code_backup, database_backup
+from databaseExport import code_backup, database_backup, excel_backup
 from database_import import update_lot_shippment
 import os
 
@@ -132,6 +132,17 @@ def start_scheduler():
         id="code_backup",
         replace_existing=True
     )
+
+    scheduler.add_job(
+            excel_backup,
+            "cron",
+            hour=2,
+            minute=0,
+            id="excel_backup",
+            replace_existing=True
+        )
+
+
 
     scheduler.start()
 
