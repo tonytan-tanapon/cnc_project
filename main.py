@@ -103,15 +103,15 @@ def start_scheduler():
         replace_existing=True
     )
 
-    # 2. Traveler Close - Every day 01:00
-    scheduler.add_job(
-        run_traveler_close,
-        "cron",
-        hour=1,
-        minute=0,
-        id="traveler_close",
-        replace_existing=True
-    )
+    # # 2. Traveler Close - Every day 01:00
+    # scheduler.add_job(
+    #     run_traveler_close,
+    #     "cron",
+    #     hour=1,
+    #     minute=0,
+    #     id="traveler_close",
+    #     replace_existing=True
+    # )
 
     # 3. Database Backup - Every day 01:00
     scheduler.add_job(
@@ -155,7 +155,7 @@ def shutdown_scheduler():
     if scheduler.running:
         scheduler.shutdown(wait=True)
         print("Scheduler stopped.")
-        
+
 origins = [
     "http://127.0.0.1:5500",
     "http://localhost:5500",
