@@ -1,6 +1,6 @@
 # main.py (organized CRUD API)
 from __future__ import annotations
-
+from datetime import datetime, timedelta
 from fastapi import FastAPI, Depends, APIRouter, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
@@ -30,70 +30,132 @@ import os
 app = FastAPI(title="MFG API", version="1.0")
 
 
+# ------------------------------
+# Scheduler Configuration
+# ------------------------------
+
 scheduler = BackgroundScheduler(
-    timezone="America/Los_Angeles"
+    timezone="America/Los_Angeles",
+    job_defaults={
+        "coalesce": True,
+        "max_instances": 1,
+        "misfire_grace_time": 3600
+    }
 )
+
+
+# ------------------------------
+# Scheduler Startup
+# ------------------------------
 
 @app.on_event("startup")
 def start_scheduler():
-    print('os.getenv("ENABLE_SCHEDULER"):', os.getenv("ENABLE_SCHEDULER"))
 
-    # เปิด Scheduler เฉพาะตอนที่ตั้ง Environment Variable
-    # print("os.getenv(ABLE_SCHEDULER)",os.getenv("ENABLE_SCHEDULER"))
-    if os.getenv("ENABLE_SCHEDULER") != "1":
+    mode = os.getenv("ENABLE_SCHEDULER", "0")
+
+    print("ENABLE_SCHEDULER:", mode)
+
+    # -----------------------------------
+    # MODE 2: TEST BACKUP ONLY
+    # -----------------------------------
+    if mode == "2":
+
+        print("Scheduler TEST mode enabled.")
+
+        scheduler.add_job(
+            database_backup,
+            "date",
+            run_date=datetime.now(scheduler.timezone)
+            + timedelta(seconds=30),
+            id="test_database_backup",
+            replace_existing=True
+        )
+
+        scheduler.start()
+
+        print("Database backup will run in 30 seconds.")
+
+        for job in scheduler.get_jobs():
+            print(f"Job: {job.id} | Next run: {job.next_run_time}")
+
+        return
+
+    # -----------------------------------
+    # MODE 0: DISABLED
+    # -----------------------------------
+    if mode != "1":
         print("Scheduler disabled.")
         return
-    print("Scheduler enabled.")
+
+    # -----------------------------------
+    # MODE 1: PRODUCTION
+    # -----------------------------------
+
+    print("Scheduler PRODUCTION mode enabled.")
+
+    # 1. Pay Period - Every day 00:01
     scheduler.add_job(
         ensure_next_pay_period,
         "cron",
         hour=0,
         minute=1,
-        id="pay_period"
+        id="pay_period",
+        replace_existing=True
     )
 
+    # 2. Traveler Close - Every day 01:00
     scheduler.add_job(
         run_traveler_close,
         "cron",
-        # day_of_week="mon-fri",
         hour=1,
         minute=0,
-        id="traveler_close"
+        id="traveler_close",
+        replace_existing=True
     )
 
-    # scheduler.add_job(
-    #     run_traveler_close,
-    #     "cron",
-    #     day_of_week="mon-fri",
-    #     hour=1,
-    #     minute=0,
-    #     id="update_lot_shippment"
-    # )
-
+    # 3. Database Backup - Every day 01:00
     scheduler.add_job(
         database_backup,
         "cron",
-        # day_of_week="mon-fri",
         hour=1,
         minute=0,
         id="database_export",
-        replace_existing=True,
-        max_instances=1
+        replace_existing=True
     )
 
+    # 4. Source Code Backup - Every day 01:30
     scheduler.add_job(
         code_backup,
         "cron",
-        # day_of_week="mon-fri",
         hour=1,
         minute=30,
         id="code_backup",
-        replace_existing=True,
-        max_instances=1
+        replace_existing=True
     )
+
     scheduler.start()
+
+    print("========== SCHEDULER ==========")
+
+    for job in scheduler.get_jobs():
+        print(f"Job: {job.id} | Next run: {job.next_run_time}")
+
+    print("===============================")
+
     ensure_next_pay_period()
 
+
+# ------------------------------
+# Scheduler Shutdown
+# ------------------------------
+
+@app.on_event("shutdown")
+def shutdown_scheduler():
+
+    if scheduler.running:
+        scheduler.shutdown(wait=True)
+        print("Scheduler stopped.")
+        
 origins = [
     "http://127.0.0.1:5500",
     "http://localhost:5500",

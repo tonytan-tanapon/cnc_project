@@ -23,7 +23,7 @@ def database_backup():
     SCHEMA = "public"
 
     BASE_DIR = Path(r"C:\Users\TPSERVER\backup")
-    BASE_DIR2 = Path(r"Z:\Public\backupDataServer\Database backup")
+    BASE_DIR2 = Path(r"Z:\Topnotch Group\Public\backupDataServer\Database backup")
 
     PG_DUMP = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
     PG_RESTORE = r"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe"

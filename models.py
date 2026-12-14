@@ -145,7 +145,7 @@ class SupplierMaterialCategory(Base):
     id = Column(Integer, primary_key=True)
     supplier_id = Column(Integer, ForeignKey("suppliers.id", ondelete="CASCADE"), index=True, nullable=False)
     category_code = Column(String, ForeignKey("supplier_mat_category_catalog.code"), index=True, nullable=False)
-
+    
     # เมตาเฉพาะเจ้า: MOQ/รูปแบบ/ลีดไทม์/หมายเหตุ
     min_order_qty = Column(Numeric(18, 3), nullable=True)
     uom = Column(String, nullable=True)                # kg / ea / bar / sheet
