@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Documents · Topnotch – MFG</title>
+
+    <!-- Global styles -->
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="/static/css/crud-page.css">
+
+    <!-- Tabulator -->
+    <link rel="stylesheet"
+          href="/static/vendor/tabulator/tabulator_modern.min.css">
+
+    <style>
+        .document-page {
+            padding: 16px;
+        }
+
+        .document-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .document-toolbar input,
+        .document-toolbar select {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            min-height: 36px;
+        }
+
+        #searchInput {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .doc-btn {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .doc-btn:hover {
+            background: #eee;
+        }
+
+        .doc-btn-primary {
+            background: #2563eb;
+            color: white;
+            border-color: #2563eb;
+        }
+
+        .doc-btn-primary:hover {
+            background: #1d4ed8;
+        }
+
+        .doc-action-btn {
+            padding: 5px 9px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            margin-right: 4px;
+        }
+
+        #documentCount {
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #777;
+        }
+
+        /* PDF Preview Modal */
+
+        .pdf-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pdf-modal.active {
+            display: flex;
+        }
+
+        .pdf-modal-content {
+            background: white;
+            color: #333;
+            width: 95vw;
+            height: 94vh;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .pdf-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .pdf-modal-title {
+            font-size: 15px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .pdf-modal-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        #pdfFrame {
+            width: 100%;
+            flex: 1;
+            border: none;
+            background: #eee;
+        }
+
+        .tabulator-cell {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .app {
+    min-width: 0;
+}
+
+.document-page {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#documentsTable {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+#documentsTable .tabulator-tableholder {
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+}
+html,
+body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.documents-app {
+    display: block;
+    width: 100%;
+    height: 100vh;
+    min-width: 0;
+}
+
+.document-page {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.document-toolbar {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+#searchInput {
+    flex: 1;
+    min-width: 250px;
+}
+
+#documentsTable {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+#documentsTable .tabulator-tableholder {
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+}
+    </style>
+
+</head>
+
+<body>
+
+    <div class="documents-app">
+
+    <main class="document-page">
+
+            <h2>Document Management</h2>
+
+            <!-- Search Toolbar -->
+
+            <div class="document-toolbar">
+
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="Search PO, Lot, Part or Filename..."
+                    autocomplete="off"
+                >
+
+                <select id="documentType">
+
+                    <option value="">
+                        All Document Types
+                    </option>
+
+                </select>
+
+                <button
+                    id="searchBtn"
+                    class="doc-btn doc-btn-primary">
+                    Search
+                </button>
+
+                <button
+                    id="clearBtn"
+                    class="doc-btn">
+                    Clear
+                </button>
+
+                <button
+                    id="refreshBtn"
+                    class="doc-btn">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div id="documentCount" aria-live="polite">
+                Loading documents...
+            </div>
+
+            <!-- Tabulator Table -->
+
+            <div id="documentsTable"></div>
+
+        </main>
+
+    </div>
+
+
+    <!-- PDF Preview Modal -->
+
+    <div
+        id="pdfModal"
+        class="pdf-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pdfTitle">
+
+        <div class="pdf-modal-content">
+
+            <div class="pdf-modal-header">
+
+                <div
+                    id="pdfTitle"
+                    class="pdf-modal-title">
+                    PDF Preview
+                </div>
+
+                <div class="pdf-modal-actions">
+
+                    <button
+                        id="openPdfBtn"
+                        class="doc-btn">
+                        Open New Tab
+                    </button>
+
+                    <button
+                        id="downloadPdfBtn"
+                        class="doc-btn doc-btn-primary">
+                        Download
+                    </button>
+
+                    <button
+                        id="closePdfBtn"
+                        class="doc-btn">
+                        Close
+                    </button>
+
+                </div>
+
+            </div>
+
+            <iframe
+                id="pdfFrame"
+                title="PDF Preview"
+                src="about:blank">
+            </iframe>
+
+        </div>
+
+    </div>
+
+
+    <!-- Tabulator JS -->
+
+    <script src="/static/vendor/tabulator/tabulator.min.js"></script>
+
+    <!-- Document Management JS -->
+
+    <script
+        type="module"
+        src="/static/js/documents_admin.js">
+    </script>
+
+</body>
+
+</html>

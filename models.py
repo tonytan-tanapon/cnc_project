@@ -2,6 +2,7 @@
 from datetime import date, datetime, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -2793,3 +2794,44 @@ class Ticket(Base):
     created_at = Column(DateTime(timezone=True),server_default=func.now(),nullable=False )
     closed_at = Column( DateTime(timezone=True),nullable=True)
     employee = relationship("Employee")
+
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id = Column(Integer, primary_key=True)
+
+    # Document references
+    po_number = Column(String(100), index=True, nullable=True)
+    lot_number = Column(String(100), index=True, nullable=True)
+    part_number = Column(String(100), index=True, nullable=True)
+    revision = Column(String(50), nullable=True)
+
+    # Document classification
+    document_type = Column(String(50), index=True)
+
+    # File information
+    file_name = Column(Text, nullable=False)
+    file_path = Column(Text, unique=True, nullable=False)
+    file_size = Column(BigInteger)
+
+    # Timestamps
+    created_at = Column(DateTime, server_default=func.now())
+    modified_at = Column(DateTime)
+    indexed_at = Column(DateTime, server_default=func.now())
+
+    note = Column(Text, nullable=True)
+
+        # File availability
+    is_active = Column(Boolean, nullable=False, server_default="true")
+
+    # Automatic classification status
+    is_verified = Column(Boolean, nullable=False, server_default="false")
+
+    # Record update timestamp
+    updated_at = Column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now()
+    )

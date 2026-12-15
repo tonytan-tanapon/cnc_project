@@ -1,0 +1,851 @@
+const API_URL = "/api/v1/documents";
+
+const $ = (id) => document.getElementById(id);
+
+let table = null;
+let currentDocument = null;
+let searchTimer = null;
+
+
+// ==================================================
+// DOCUMENT TYPE LABELS
+// ==================================================
+
+const DOCUMENT_TYPES = {
+    supplier_po: "Supplier PO",
+    supplier_cert: "Supplier Certificate",
+    material_cert: "Material Certificate",
+    cofc: "Certificate of Conformance",
+    drawing: "Drawing",
+    lot_open: "Lot Open",
+    lot_closed: "Lot Closed",
+};
+
+
+// ==================================================
+// URL PARAMETERS
+// ==================================================
+
+const urlParams = new URLSearchParams(
+    window.location.search
+);
+
+let exactFilters = {
+    po_number: urlParams.get("po_number") || "",
+    lot_number: urlParams.get("lot_number") || "",
+    part_number: urlParams.get("part_number") || "",
+    revision: urlParams.get("revision") || "",
+};
+
+
+// ==================================================
+// API REQUEST
+// ==================================================
+
+async function jfetch(url, options = {}) {
+
+    const response = await fetch(url, {
+        credentials: "same-origin",
+        ...options,
+    });
+
+    if (!response.ok) {
+
+        const message = await response.text();
+
+        throw new Error(
+            `${response.status}: ${message}`
+        );
+
+    }
+
+    return response.json();
+
+}
+
+
+// ==================================================
+// FORMAT FILE SIZE
+// ==================================================
+
+function formatFileSize(bytes) {
+
+    if (bytes === null || bytes === undefined) {
+        return "";
+    }
+
+    if (bytes === 0) {
+        return "0 B";
+    }
+
+    const units = [
+        "B",
+        "KB",
+        "MB",
+        "GB",
+        "TB"
+    ];
+
+    const index = Math.min(
+        Math.floor(Math.log(bytes) / Math.log(1024)),
+        units.length - 1
+    );
+
+    const value = bytes / Math.pow(1024, index);
+
+    return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+
+}
+
+
+// ==================================================
+// FORMAT DATE
+// ==================================================
+
+function formatDate(value) {
+
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "";
+    }
+
+    const mm = String(
+        date.getMonth() + 1
+    ).padStart(2, "0");
+
+    const dd = String(
+        date.getDate()
+    ).padStart(2, "0");
+
+    const yy = String(
+        date.getFullYear()
+    ).slice(-2);
+
+    return `${mm}/${dd}/${yy}`;
+
+}
+
+
+// ==================================================
+// LOAD DOCUMENT TYPES
+// ==================================================
+
+async function loadDocumentTypes() {
+
+    try {
+
+        const types = await jfetch(
+            `${API_URL}/types`
+        );
+
+        const select = $("documentType");
+
+        for (const type of types) {
+
+            const option = document.createElement(
+                "option"
+            );
+
+            option.value = type;
+
+            option.textContent =
+                DOCUMENT_TYPES[type] || type;
+
+            select.appendChild(option);
+
+        }
+
+        select.value =
+            urlParams.get("document_type") || "";
+
+    } catch (error) {
+
+        console.error(
+            "Failed to load document types:",
+            error
+        );
+
+    }
+
+}
+
+
+// ==================================================
+// BUILD SEARCH PARAMETERS
+// ==================================================
+
+function getSearchParams() {
+
+    const params = {};
+
+    const q = $("searchInput").value.trim();
+
+    const documentType = $("documentType").value;
+
+    if (q) {
+        params.q = q;
+    }
+
+    if (documentType) {
+        params.document_type = documentType;
+    }
+
+    for (const [key, value] of Object.entries(exactFilters)) {
+
+        if (value) {
+            params[key] = value;
+        }
+
+    }
+
+    return params;
+
+}
+
+
+// ==================================================
+// PDF PREVIEW
+// ==================================================
+
+function previewDocument(documentData) {
+
+    currentDocument = documentData;
+
+    $("pdfTitle").textContent =
+        documentData.file_name || "PDF Preview";
+
+    $("pdfFrame").src =
+        documentData.preview_url ||
+        `${API_URL}/${documentData.id}/preview`;
+
+    $("pdfModal").classList.add("active");
+
+    $("closePdfBtn").focus();
+
+}
+
+
+// ==================================================
+// CLOSE PDF PREVIEW
+// ==================================================
+
+function closePreview() {
+
+    $("pdfModal").classList.remove("active");
+
+    $("pdfFrame").src = "about:blank";
+
+    currentDocument = null;
+
+}
+
+
+// ==================================================
+// DOWNLOAD DOCUMENT
+// ==================================================
+
+function downloadDocument(documentData) {
+
+    const url =
+        documentData.download_url ||
+        `${API_URL}/${documentData.id}/download`;
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = documentData.file_name || "";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+}
+
+
+// ==================================================
+// OPEN PDF IN NEW TAB
+// ==================================================
+
+function openDocument(documentData) {
+
+    const url =
+        documentData.preview_url ||
+        `${API_URL}/${documentData.id}/preview`;
+
+    window.open(
+        url,
+        "_blank",
+        "noopener,noreferrer"
+    );
+
+}
+
+
+// ==================================================
+// ACTION BUTTON FORMATTER
+// ==================================================
+
+function actionFormatter(cell) {
+
+    const data = cell.getRow().getData();
+
+    const container = document.createElement("div");
+
+    container.style.display = "flex";
+    container.style.gap = "4px";
+
+    // Preview Button
+
+    const previewBtn = document.createElement("button");
+
+    previewBtn.type = "button";
+    previewBtn.className = "doc-action-btn";
+    previewBtn.textContent = "Preview";
+    previewBtn.title = "Preview PDF";
+
+    previewBtn.addEventListener("click", (event) => {
+
+        event.stopPropagation();
+
+        previewDocument(data);
+
+    });
+
+
+    // Download Button
+
+    const downloadBtn = document.createElement("button");
+
+    downloadBtn.type = "button";
+    downloadBtn.className = "doc-action-btn";
+    downloadBtn.textContent = "Download";
+    downloadBtn.title = "Download PDF";
+
+    downloadBtn.addEventListener("click", (event) => {
+
+        event.stopPropagation();
+
+        downloadDocument(data);
+
+    });
+
+    container.appendChild(previewBtn);
+    container.appendChild(downloadBtn);
+
+    return container;
+
+}
+
+
+// ==================================================
+// CREATE TABULATOR TABLE
+// ==================================================
+
+function createTable() {
+
+    table = new Tabulator("#documentsTable", {
+
+        layout: "fitData",
+responsiveLayout: false,
+
+        height: "calc(100vh - 180px)",
+
+        index: "id",
+
+        placeholder: "No documents found",
+
+        // ------------------------------------------
+        // SERVER-SIDE PAGINATION
+        // ------------------------------------------
+
+        pagination: true,
+
+        paginationMode: "remote",
+
+        paginationSize: 50,
+
+        paginationSizeSelector: [
+            25,
+            50,
+            100,
+            200,
+            500
+        ],
+
+        paginationCounter: "rows",
+
+        // ------------------------------------------
+        // API CONFIGURATION
+        // ------------------------------------------
+
+        ajaxURL: API_URL,
+
+        ajaxParams: getSearchParams(),
+
+        ajaxRequestFunc: async function (
+            url,
+            config,
+            params
+        ) {
+
+            const searchParams = new URLSearchParams();
+
+            for (const [key, value] of Object.entries(params)) {
+
+                if (
+                    value !== null &&
+                    value !== undefined &&
+                    value !== ""
+                ) {
+
+                    searchParams.set(key, value);
+
+                }
+
+            }
+
+            return await jfetch(
+                `${url}?${searchParams.toString()}`
+            );
+
+        },
+
+        ajaxResponse: function (
+            url,
+            params,
+            response
+        ) {
+
+            $("documentCount").textContent =
+                `${Number(response.total || 0).toLocaleString()} documents found`;
+
+            return response;
+
+        },
+
+        // ------------------------------------------
+        // TABLE COLUMNS
+        // ------------------------------------------
+
+        columns: [
+
+            {
+                title: "ID",
+                field: "id",
+                width: 75,
+                hozAlign: "center",
+                headerSort: false,
+            },
+
+            {
+                title: "Document Type",
+                field: "document_type",
+                width: 190,
+                headerSort: false,
+
+                formatter: function (cell) {
+
+                    const value = cell.getValue();
+
+                    const span = document.createElement("span");
+
+                    span.textContent =
+                        DOCUMENT_TYPES[value] || value || "";
+
+                    return span;
+
+                },
+            },
+
+            {
+                title: "PO No",
+                field: "po_number",
+                width: 120,
+                headerSort: false,
+                formatter: "plaintext",
+            },
+
+            {
+                title: "Lot No",
+                field: "lot_number",
+                width: 120,
+                headerSort: false,
+                formatter: "plaintext",
+            },
+
+            {
+                title: "Part No",
+                field: "part_number",
+                width: 150,
+                headerSort: false,
+                formatter: "plaintext",
+            },
+
+            {
+                title: "Rev",
+                field: "revision",
+                width: 65,
+                hozAlign: "center",
+                headerSort: false,
+                formatter: "plaintext",
+            },
+
+            {
+                title: "File Name",
+                field: "file_name",
+                minWidth: 250,
+                widthGrow: 3,
+                variableHeight: true,
+                formatter: "plaintext",
+                headerSort: false,
+
+                cellClick: function (event, cell) {
+
+                    previewDocument(
+                        cell.getRow().getData()
+                    );
+
+                },
+            },
+
+            {
+                title: "Size",
+                field: "file_size",
+                width: 95,
+                hozAlign: "right",
+                headerSort: false,
+
+                formatter: function (cell) {
+
+                    return formatFileSize(
+                        cell.getValue()
+                    );
+
+                },
+            },
+
+            {
+                title: "Modified",
+                field: "modified_at",
+                width: 110,
+                hozAlign: "center",
+                headerSort: false,
+
+                formatter: function (cell) {
+
+                    return formatDate(
+                        cell.getValue()
+                    );
+
+                },
+            },
+
+            {
+                title: "Note",
+                field: "note",
+                minWidth: 150,
+                variableHeight: true,
+                formatter: "plaintext",
+                headerSort: false,
+            },
+
+            {
+                title: "Actions",
+                width: 185,
+                headerSort: false,
+                hozAlign: "center",
+                formatter: actionFormatter,
+            },
+
+        ],
+
+    });
+
+
+    // Double-click row to preview
+
+    table.on("rowDblClick", function (event, row) {
+
+        previewDocument(row.getData());
+
+    });
+
+
+    table.on("dataLoadError", function (error) {
+
+        console.error("Document loading failed:", error);
+
+        $("documentCount").textContent =
+            "Failed to load documents.";
+
+    });
+
+}
+
+
+// ==================================================
+// SEARCH DOCUMENTS
+// ==================================================
+
+async function searchDocuments() {
+
+    if (!table) return;
+
+    try {
+
+        await table.setData(
+            API_URL,
+            getSearchParams()
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Search failed:",
+            error
+        );
+
+    }
+
+}
+
+
+// ==================================================
+// CLEAR SEARCH
+// ==================================================
+
+function clearSearch() {
+
+    $("searchInput").value = "";
+
+    $("documentType").value = "";
+
+    exactFilters = {
+        po_number: "",
+        lot_number: "",
+        part_number: "",
+        revision: "",
+    };
+
+    window.history.replaceState(
+        {},
+        "",
+        window.location.pathname
+    );
+
+    searchDocuments();
+
+}
+
+
+// ==================================================
+// APPLY URL PARAMETERS
+// ==================================================
+
+function applyUrlParams() {
+
+    $("searchInput").value =
+        urlParams.get("q") ||
+        exactFilters.po_number ||
+        exactFilters.lot_number ||
+        exactFilters.part_number ||
+        "";
+
+}
+
+
+// ==================================================
+// EVENT LISTENERS
+// ==================================================
+
+function bindEvents() {
+
+    // Search button
+
+    $("searchBtn").addEventListener(
+        "click",
+        searchDocuments
+    );
+
+
+    // Clear button
+
+    $("clearBtn").addEventListener(
+        "click",
+        clearSearch
+    );
+
+
+    // Refresh button
+
+    $("refreshBtn").addEventListener(
+        "click",
+        searchDocuments
+    );
+
+
+    // Document type filter
+
+    $("documentType").addEventListener(
+        "change",
+        searchDocuments
+    );
+
+
+    // Automatic search
+
+    $("searchInput").addEventListener(
+        "input",
+        function () {
+
+            clearTimeout(searchTimer);
+
+            // Remove previous exact URL filters
+            // when the user starts a new search.
+
+            exactFilters = {
+                po_number: "",
+                lot_number: "",
+                part_number: "",
+                revision: "",
+            };
+
+            searchTimer = setTimeout(
+                searchDocuments,
+                400
+            );
+
+        }
+    );
+
+
+    // Enter key search
+
+    $("searchInput").addEventListener(
+        "keydown",
+        function (event) {
+
+            if (event.key === "Enter") {
+
+                clearTimeout(searchTimer);
+
+                searchDocuments();
+
+            }
+
+        }
+    );
+
+
+    // Close PDF modal
+
+    $("closePdfBtn").addEventListener(
+        "click",
+        closePreview
+    );
+
+
+    // Download PDF from modal
+
+    $("downloadPdfBtn").addEventListener(
+        "click",
+        function () {
+
+            if (currentDocument) {
+
+                downloadDocument(
+                    currentDocument
+                );
+
+            }
+
+        }
+    );
+
+
+    // Open PDF in new tab
+
+    $("openPdfBtn").addEventListener(
+        "click",
+        function () {
+
+            if (currentDocument) {
+
+                openDocument(
+                    currentDocument
+                );
+
+            }
+
+        }
+    );
+
+
+    // Close modal when clicking outside
+
+    $("pdfModal").addEventListener(
+        "click",
+        function (event) {
+
+            if (event.target === $("pdfModal")) {
+
+                closePreview();
+
+            }
+
+        }
+    );
+
+
+    // Escape key
+
+    document.addEventListener(
+        "keydown",
+        function (event) {
+
+            if (event.key === "Escape") {
+
+                closePreview();
+
+            }
+
+        }
+    );
+
+}
+
+
+// ==================================================
+// INITIALIZE PAGE
+// ==================================================
+
+async function init() {
+
+    applyUrlParams();
+
+    await loadDocumentTypes();
+
+    createTable();
+
+    bindEvents();
+
+}
+
+
+init().catch((error) => {
+
+    console.error(
+        "Document initialization failed:",
+        error
+    );
+
+    $("documentCount").textContent =
+        "Unable to initialize Document Management.";
+
+});

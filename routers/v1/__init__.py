@@ -10,7 +10,8 @@ from . import (
     lot_materials,inventory,lot_shippments,lot_summary,
     traveler_drawing, time_leaves,qa_inspections,qr,script_runner,  traveler_templates,step_logs,machines,   
     icars,ecars,suppliers_auto,
-    reports_traveler,material_traceability,raw_batches,part_inventory,payroll_service,service,tickets,lot_stamp,test,po_files
+    reports_traveler,material_traceability,raw_batches,part_inventory,payroll_service,service,tickets,lot_stamp,test,po_files,
+    documents
 )
 
 
@@ -94,6 +95,7 @@ api_v1.include_router(test.router)
 
 
 api_v1.include_router(po_files.router)
+api_v1.include_router(documents.router)
 
 # api_v1.include_router(updateLot.router)
 
