@@ -263,11 +263,6 @@ function ensureHeaderButtons() {
   btnGetQR.textContent = "🔳 Get QR";
   btnGetQR.onclick = showTravelerQR;
 
-  const btnPreviewDrawing = document.createElement("button");
-  btnPreviewDrawing.type = "button";
-  btnPreviewDrawing.className = "btn-mini";
-  btnPreviewDrawing.textContent = "View Drawing";
-  btnPreviewDrawing.onclick = previewDrawing;
 
   const compositeBox = document.createElement("div");
 
@@ -285,7 +280,7 @@ function ensureHeaderButtons() {
     btnHdrSave,
     btnHdrCancel,
     btnGetQR,
-    btnPreviewDrawing,
+  
     compositeBox
   );
 
@@ -648,7 +643,7 @@ async function setLotStatus(status = "in_process") {
   const yy = String(now.getFullYear()).slice(-2);
 
   const noteLabel = status === "completed" ? "From lot Completed" : "ST issue";
-const newNote = `${mm}/${dd}/${yy} ${noteLabel}`;
+  const newNote = `${mm}/${dd}/${yy} ${noteLabel}`;
   const oldNote = $("notes").value.trim();
   const note = oldNote ? `${oldNote}\n${newNote}` : newNote;
 
@@ -3667,13 +3662,13 @@ function makeLotLinks(lotId) {
     },
 
     {
-  id: "inventory_link",
-  href:
-    `/static/inventory_admin.html` +
-    `?q=${encodeURIComponent(originalLot?.part?.part_no ?? "")}` +
-    `&lot_id=${encodeURIComponent(lotId ?? originalLot?.id ?? "")}`,
-  title: "Inventory",
-},
+      id: "inventory_link",
+      href:
+        `/static/inventory_admin.html` +
+        `?q=${encodeURIComponent(originalLot?.part?.part_no ?? "")}` +
+        `&lot_id=${encodeURIComponent(lotId ?? originalLot?.id ?? "")}`,
+      title: "Inventory",
+    },
     {
       id: "part_link",
 
@@ -3834,7 +3829,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // $("btnDrawing").addEventListener("click", downloadDrawingBatch);
   // $("btnTraveler").addEventListener("click", downloadTravelerBatch);
   // $("btnInspection").addEventListener("click", downloadInspectionBatch);
-  $("btnDrawing").addEventListener("click", exportDrawing);
+ $("btnDrawing").addEventListener("click", previewDrawing);
   $("btnExportTraveler").addEventListener("click", exportTraveler);
   $("btnExportTravelerBlank").addEventListener("click", exportTravelerBlank);
 
