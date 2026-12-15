@@ -15,7 +15,7 @@ folder_path = r"Z:\Topnotch Group\Public\Data Base & Inventory Stock\Data"
 # folder_path = r"C:\Users\TPSERVER\Desktop\test"
 
 DATABASE_URL = (
-    "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+    "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
 )
 
 engine = create_engine(

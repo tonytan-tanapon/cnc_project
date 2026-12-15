@@ -14,7 +14,8 @@ from sqlalchemy.orm import sessionmaker, declarative_base, Session
 # ระบุไดรเวอร์ให้ชัดเจน (แนะนำ)
 # - psycopg2:  postgresql+psycopg2://user:pass@host:5432/db
 # - psycopg v3: postgresql+psycopg://user:pass@host:5432/db
-DATABASE_URL = "postgresql+psycopg2://postgres:1234@192.168.1.88:5432/mydb"
+# DATABASE_URL = "postgresql+psycopg2://postgres:1234@192.168.1.88:5432/mydb"
+DATABASE_URL = "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
 # DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
 
 engine = create_engine(

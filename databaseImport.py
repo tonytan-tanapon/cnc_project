@@ -9,7 +9,7 @@ from sqlalchemy import (
 
 # ================= CONFIG =================
 
-DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+DATABASE_URL = "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
 
 # 👇 CHANGE THIS TO YOUR BACKUP FOLDER
 BACKUP_DIR = Path(r"C:\Users\TPSERVER\backup\202512251543")

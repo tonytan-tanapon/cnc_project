@@ -13,7 +13,7 @@ from models import ProductionLot
 # ==============================
 # CONFIG
 # ==============================
-DATABASE_URL = os.getenv("DATABASE_URL") or "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+DATABASE_URL = os.getenv("DATABASE_URL") or "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
 
 engine = create_engine(DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(bind=engine)

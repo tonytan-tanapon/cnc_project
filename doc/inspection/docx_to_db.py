@@ -11,7 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 from models import Part, PartRevision, QAInspectionTemplate, QAInspectionTemplateItem
 
 # ---------------- DB ----------------
-DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+DATABASE_URL = "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
 engine = create_engine(DATABASE_URL, future=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
