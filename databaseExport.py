@@ -19,7 +19,7 @@ def database_backup():
     print("Starting database backup...")
 
     # ---------------- CONFIG ----------------
-    DATABASE_URL = "postgresql+psycopg2://postgres:1234@100.88.56.126:5432/mydb"
+    DATABASE_URL = "postgresql+psycopg2://postgres:1234@127.0.0.1:5432/mydb"
     SCHEMA = "public"
 
     BASE_DIR = Path(r"C:\Users\TPSERVER\backup\databaseBackup")
@@ -230,5 +230,5 @@ def excel_backup():
             print(f"Removed old Excel backup: {folder}")
 
     print("✅ Excel backup completed.")
-# if __name__ == "__main__":
-#     database_backup()a
+if __name__ == "__main__":
+    database_backup()
