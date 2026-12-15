@@ -263,6 +263,12 @@ function ensureHeaderButtons() {
   btnGetQR.textContent = "🔳 Get QR";
   btnGetQR.onclick = showTravelerQR;
 
+  const btnPreviewDrawing = document.createElement("button");
+  btnPreviewDrawing.type = "button";
+  btnPreviewDrawing.className = "btn-mini";
+  btnPreviewDrawing.textContent = "View Drawing";
+  btnPreviewDrawing.onclick = previewDrawing;
+
   const compositeBox = document.createElement("div");
 
   compositeBox.id = "compositeLots";
@@ -279,6 +285,7 @@ function ensureHeaderButtons() {
     btnHdrSave,
     btnHdrCancel,
     btnGetQR,
+    btnPreviewDrawing,
     compositeBox
   );
 
@@ -3362,6 +3369,53 @@ async function exportTravelerBlank() {
   }
 }
 
+async function previewDrawing() {
+  if (!lotId) return toast("Missing lot_id", false);
+  const url = `/api/v1/lot_stamp/${encodeURIComponent(lotId)}?header_detail=false`;
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "Drawing PDF preview");
+  dialog.style.cssText = "width:96vw;height:94dvh;padding:0;border:0;border-radius:10px;overflow:hidden";
+  dialog.innerHTML = `
+    <div style="display:flex;flex-direction:column;height:100%">
+      <header style="display:flex;align-items:center;gap:12px;padding:10px">
+        <strong style="flex:1">Drawing PDF</strong>
+        <a target="_blank" rel="noopener">Download</a>
+        <button type="button" class="btn-mini" autofocus>Close</button>
+      </header>
+      <p role="status" style="margin:auto;padding:16px">Loading drawing…</p>
+      <iframe hidden title="Drawing PDF" style="width:100%;flex:1;min-height:0;border:0"></iframe>
+    </div>`;
+  const frame = dialog.querySelector("iframe");
+  const status = dialog.querySelector("p");
+  const controller = new AbortController();
+  let objectUrl;
+  dialog.querySelector("a").href = url;
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    controller.abort();
+    dialog.remove();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    if (navigator.pdfViewerEnabled === false)
+      throw new Error("This browser cannot display PDFs here. Use Download.");
+    const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    if (!response.ok) throw new Error(`Drawing unavailable (HTTP ${response.status}).`);
+    const file = await response.blob();
+    if (!(await file.slice(0, 1024).text()).includes("%PDF-"))
+      throw new Error("The drawing service did not return a PDF. Try Download.");
+    if (!dialog.open) return;
+    objectUrl = URL.createObjectURL(file.slice(0, file.size, "application/pdf"));
+    frame.src = objectUrl + "#view=FitH";
+    status.hidden = true;
+    frame.hidden = false;
+  } catch (error) {
+    if (dialog.open) status.textContent = error.message || "Unable to load drawing.";
+  }
+}
+
 function exportDrawing() {
   console.log("Export drawing", lotId);
 
@@ -3613,10 +3667,13 @@ function makeLotLinks(lotId) {
     },
 
     {
-      id: "inventory_link",
-      href: `/static/inventory_admin.html?q=${encodeURIComponent(originalLot?.part?.part_no ?? "")}`,
-      title: "Inventory",
-    },
+  id: "inventory_link",
+  href:
+    `/static/inventory_admin.html` +
+    `?q=${encodeURIComponent(originalLot?.part?.part_no ?? "")}` +
+    `&lot_id=${encodeURIComponent(lotId ?? originalLot?.id ?? "")}`,
+  title: "Inventory",
+},
     {
       id: "part_link",
 

@@ -486,25 +486,25 @@ function makeColumns() {
           align-items:center;
         ">
 
-          <span
-            class="drawing"
-            style="cursor:pointer;"
-            title="CNC drawing"
-          >
-            📐
-          </span>
-
-          ${d.part_id
-            ? `
-                <a
-                  class="link"
-                  href="/static/manage-part-detail.html?part_id=${d.part_id}&part_revision_id=${d.part_revision_id ?? ""}&customer_id=${d.customer_id ?? ""}"
-                >
-                  ${label}
-                </a>
-              `
-            : `<span>${label}</span>`
-          }
+          <button
+  type="button"
+  class="drawing"
+  title="Preview CNC Drawing"
+  style="
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    cursor:pointer;
+    background:none;
+    border:none;
+    padding:0;
+    font:inherit;
+    color:inherit;
+  "
+>
+  📐
+  <span class="link">${label}</span>
+</button>
 
           <span
             class="copy-part"
@@ -615,23 +615,12 @@ function makeColumns() {
         // =========================
         // DRAWING
         // =========================
-        if (e.target.classList.contains("drawing")) {
+        if (e.target.closest(".drawing")) {
 
           e.preventDefault();
           e.stopPropagation();
 
-          const lotId = d.lot_id;
-
-          if (!lotId) {
-            toast("Missing lot_id", false);
-            return;
-          }
-
-          const url = `/api/v1/lot_stamp/${encodeURIComponent(lotId)}?header_detail=false`;
-
-          console.log("Open Stamp:", url);
-
-          window.open(url, "_blank");
+          await previewDrawing(d);
 
           return;
         }
@@ -1312,42 +1301,108 @@ function makeColumns() {
     //   }
     // } , 
 
-    {
-      title: "Shop Link",
-      width: 150,
-      field: "lot_shipped_qty",
-      hozAlign: "center",
-      headerHozAlign: "center",
+//     {
+//       title: "Shop Link",
+//       width: 150,
+//       field: "lot_shipped_qty",
+//       hozAlign: "center",
+//       headerHozAlign: "center",
 
-      formatter: (cell) => {
-        const r = cell.getRow().getData();
-        const lotId = r.lot_id;
-        const shipped = r.lot_shipped_qty ?? 0;
+//       formatter: (cell) => {
+//         const r = cell.getRow().getData();
+//         const lotId = r.lot_id;
+//         const shipped = r.lot_shipped_qty ?? 0;
 
-        if (!lotId) return shipped;
+//         if (!lotId) return shipped;
 
-        return `
-          <div style="text-align:center; line-height:1.6;">
-              <div>
-                  <a href="${location.origin}/api/v1/lot_stamp/${lotId}" >    🚀Stamp </a>
-              </div>
+//         return `
+//           <div style="text-align:center; line-height:1.6;">
+//               <div>
+//                  <span
+//   class="stamp-preview link"
+//   style="cursor:pointer;"
+//   title="Preview Stamp"
+// >
+//   🚀Stamp
+// </span>
+//               </div>
               
-              <div>
-                  <a href="/static/traveler-detail.html?lot_id=${encodeURIComponent(lotId)}"
-                    target="_blank">🧾ST</a>
-                  |
-                  <a href="/static/manage-lot-shippments.html?lot_id=${encodeURIComponent(lotId)}"
-                    target="_blank">🚚Ship</a>
-              </div>
+//               <div>
+//                   <a href="/static/traveler-detail.html?lot_id=${encodeURIComponent(lotId)}"
+//                     target="_blank">🧾ST</a>
+//                   |
+//                   <a href="/static/manage-lot-shippments.html?lot_id=${encodeURIComponent(lotId)}"
+//                     target="_blank">🚚Ship</a>
+//               </div>
               
-            <div>
-                <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.part_no ?? "")}"
-                  target="_blank">📦Inventory</a>
-            </div>
-          </div>
-          `;
-      },
-    },
+//             <div>
+//                 <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.part_no ?? "")}"
+//                   target="_blank">📦Inventory</a>
+//             </div>
+//           </div>
+//           `;
+//       },
+//     },
+
+{
+  title: "Shop Link",
+  width: 150,
+  field: "lot_shipped_qty",
+  hozAlign: "center",
+  headerHozAlign: "center",
+
+  formatter: (cell) => {
+    const r = cell.getRow().getData();
+    const lotId = r.lot_id;
+    const shipped = r.lot_shipped_qty ?? 0;
+
+    if (!lotId) return shipped;
+
+    return `
+      <div style="text-align:center; line-height:1.6;">
+
+        <div>
+          <span
+            class="stamp-preview link"
+            style="cursor:pointer;"
+            title="Preview Stamp"
+          >
+            🚀Stamp
+          </span>
+        </div>
+
+        <div>
+          <a href="/static/traveler-detail.html?lot_id=${encodeURIComponent(lotId)}"
+             target="_blank">🧾ST</a>
+          |
+          <a href="/static/manage-lot-shippments.html?lot_id=${encodeURIComponent(lotId)}"
+             target="_blank">🚚Ship</a>
+        </div>
+
+        <div>
+          <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.part_no ?? "")}&lot_id=${encodeURIComponent(lotId)}"
+   target="_blank">📦Inventory</a>
+        </div>
+
+      </div>
+    `;
+  },
+
+  cellClick: async (e, cell) => {
+
+    if (e.target.closest(".stamp-preview")) {
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const d = cell.getRow().getData();
+
+      await previewDrawing(d);
+
+      return;
+    }
+  },
+},
     // search by LOT
     //  <div>
     //              <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.lot_no ?? "")}"
@@ -1674,7 +1729,7 @@ function applyFilter() {
 
   table.clearFilter(true);
   // Hide PO P108322
-table.addFilter("po_number", "!=", "P108322");
+  table.addFilter("po_number", "!=", "P108322");
 
   // if (q) {
   //   table.addFilter(
@@ -1832,3 +1887,151 @@ document.addEventListener("DOMContentLoaded", () => {
     radio.addEventListener("change", applyFilter);
   });
 });
+
+
+async function previewDrawing(d) {
+
+  const lotId = d.lot_id;
+
+  if (!lotId) {
+    toast("Missing lot_id", false);
+    return;
+  }
+
+  // Same API as Stamp
+  const url = `/api/v1/lot_stamp/${encodeURIComponent(lotId)}`;
+
+  try {
+
+    // Fetch PDF
+    const res = await fetch(url);
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+
+      toast(
+        err.detail || "Drawing not found",
+        false
+      );
+
+      return;
+    }
+
+    // Check PDF viewer support
+    if (navigator.pdfViewerEnabled === false) {
+      toast("Please enable PDF viewing in your browser", false);
+      return;
+    }
+
+    // Convert response to PDF Blob
+    const data = await res.arrayBuffer();
+
+    const blob = new Blob([data], {
+      type: "application/pdf"
+    });
+
+    // Verify PDF content
+    const signature = await blob.slice(0, 1024).text();
+
+    if (!signature.includes("%PDF-")) {
+      toast("Invalid PDF file", false);
+      return;
+    }
+
+    const pdfUrl = URL.createObjectURL(blob);
+
+    // Create popup
+    const dialog = document.createElement("dialog");
+
+    dialog.style.cssText = `
+      width:95vw;
+      height:95vh;
+      max-width:95vw;
+      max-height:95vh;
+      border:none;
+      border-radius:10px;
+      padding:0;
+      overflow:hidden;
+      box-shadow:0 10px 40px rgba(0,0,0,0.3);
+    `;
+
+    dialog.innerHTML = `
+      <div style="
+        display:flex;
+        flex-direction:column;
+        height:100%;
+      ">
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          padding:10px 16px;
+          background:#f1f5f9;
+          border-bottom:1px solid #ddd;
+        ">
+
+          <strong id="drawingTitle">
+            📐 Drawing Preview
+          </strong>
+
+          <button
+            type="button"
+            id="closeDrawing"
+            style="
+              background:#dc2626;
+              color:white;
+              border:none;
+              border-radius:6px;
+              padding:8px 16px;
+              cursor:pointer;
+              font-size:14px;
+            "
+          >
+            ✖ Close
+          </button>
+
+        </div>
+
+        <iframe
+          title="Drawing Preview"
+          src="${pdfUrl}#view=FitH"
+          style="
+            width:100%;
+            flex:1;
+            min-height:0;
+            border:none;
+          "
+        ></iframe>
+
+      </div>
+    `;
+
+    document.body.appendChild(dialog);
+
+    // Show part number
+    dialog.querySelector("#drawingTitle").textContent =
+      `📐 Drawing Preview — ${d.part_no ?? ""}`;
+
+    // Close button
+    dialog.querySelector("#closeDrawing").onclick = () => {
+      dialog.close();
+    };
+
+    // Release memory when closed
+    dialog.onclose = () => {
+      URL.revokeObjectURL(pdfUrl);
+      dialog.remove();
+    };
+
+    // Show popup
+    dialog.showModal();
+
+  } catch (err) {
+
+    console.error("Preview drawing error:", err);
+
+    toast("Cannot preview drawing", false);
+
+  }
+}

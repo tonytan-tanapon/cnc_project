@@ -1,4 +1,10 @@
 import { $, jfetch, toast, withBase } from "./api.js";
+// Get highlighted lot from URL
+const highlightLotId = new URLSearchParams(
+  window.location.search
+).get("lot_id");
+
+let hasScrolledToLot = false;
 
 const ENDPOINTS = {
   list: "/inventory",
@@ -547,7 +553,6 @@ function makeColumns() {
   ];
 
 }
-
 function initTable() {
   table = new Tabulator("#listBody", {
     layout: "fitColumns",
@@ -558,9 +563,40 @@ function initTable() {
     initialSort: [
       { column: "lot_no", dir: "asc" },
     ],
+
+    rowFormatter: function (row) {
+
+      const data = row.getData();
+      const el = row.getElement();
+
+      if (
+        highlightLotId &&
+        String(data.lot_id) === String(highlightLotId)
+      ) {
+
+        el.style.setProperty(
+          "background-color",
+          "#fff3a3",
+          "important"
+        );
+
+        el.style.boxShadow =
+          "inset 5px 0 0 #f59e0b";
+
+        el.style.fontWeight = "bold";
+
+      } else {
+
+        el.style.removeProperty("background-color");
+        el.style.removeProperty("box-shadow");
+        el.style.removeProperty("font-weight");
+
+      }
+
+    },
+
   });
 }
-
 let inventoryRequestId = 0;
 
 async function loadData() {
@@ -577,8 +613,30 @@ async function loadData() {
     cache: "no-store",
   });
   if (requestId === inventoryRequestId) {
-    await table.setData(rows);
+
+  await table.setData(rows);
+
+  // Auto scroll to highlighted lot
+  if (
+    highlightLotId &&
+    !hasScrolledToLot &&
+    requestId === inventoryRequestId
+  ) {
+
+    const targetRow = table.getRows().find(row =>
+      String(row.getData().lot_id) === String(highlightLotId)
+    );
+
+    if (targetRow) {
+
+      await targetRow.scrollTo("center", true);
+
+      hasScrolledToLot = true;
+
+    }
+
   }
+}
 }
 
 function bindSearch() {
