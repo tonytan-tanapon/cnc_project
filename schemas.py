@@ -424,6 +424,7 @@ class ProductionLotUpdate(BaseModel):
     risk: Optional[str] = None
     from_lot: str | None = None
     from_lot_qty: int | None = None
+    fair_note: Optional[str] = None
 
 class PartTiny(BaseModel):
     model_config = ConfigDict(from_attributes=True)

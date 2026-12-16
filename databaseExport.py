@@ -208,7 +208,7 @@ def excel_backup():
         raise RuntimeError("; ".join(errors))
 
     # Keep only today and yesterday
-    cutoff = datetime.now().date() - timedelta(days=1)
+    cutoff = datetime.now().date() - timedelta(days=29)
 
     for folder in BASE_DIR.iterdir():
 

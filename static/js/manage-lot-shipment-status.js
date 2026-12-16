@@ -97,6 +97,7 @@ function exportExcel() {
         // ✅ FIX HERE
         "Shipped Date": formatDateShort(d.lot_last_ship_date),
 
+        FAIR: d.fair_note ?? "",
         Note: d.lot_note,
       }));
     },
@@ -766,7 +767,41 @@ function makeColumns() {
     //       copyWithFeedback(e.target, cell.getValue(), "Copied Part Name");
     //     },
     //   },
+    {
+      title: "FAIR",
+      field: "fair_note",
+      width: 120,
+      hozAlign: "center",
+      headerHozAlign: "center",
+      formatter: "plaintext",
 
+      editor: "input",
+
+      cellEdited: async (cell) => {
+        const row = cell.getRow().getData();
+        const fair_note = String(cell.getValue() ?? "").trim();
+
+        try {
+          await jfetch(
+            `/api/v1/lots/${encodeURIComponent(row.lot_id)}`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ fair_note }),
+            }
+          );
+
+          toast("FAIR updated ✅");
+
+        } catch (err) {
+          console.error(err);
+          cell.restoreOldValue();
+          toast("FAIR update failed ❌", false);
+        }
+      },
+    },
     {
       title: "Part Detail",
       field: "part_detail",
@@ -1301,64 +1336,64 @@ function makeColumns() {
     //   }
     // } , 
 
-//     {
-//       title: "Shop Link",
-//       width: 150,
-//       field: "lot_shipped_qty",
-//       hozAlign: "center",
-//       headerHozAlign: "center",
+    //     {
+    //       title: "Shop Link",
+    //       width: 150,
+    //       field: "lot_shipped_qty",
+    //       hozAlign: "center",
+    //       headerHozAlign: "center",
 
-//       formatter: (cell) => {
-//         const r = cell.getRow().getData();
-//         const lotId = r.lot_id;
-//         const shipped = r.lot_shipped_qty ?? 0;
+    //       formatter: (cell) => {
+    //         const r = cell.getRow().getData();
+    //         const lotId = r.lot_id;
+    //         const shipped = r.lot_shipped_qty ?? 0;
 
-//         if (!lotId) return shipped;
+    //         if (!lotId) return shipped;
 
-//         return `
-//           <div style="text-align:center; line-height:1.6;">
-//               <div>
-//                  <span
-//   class="stamp-preview link"
-//   style="cursor:pointer;"
-//   title="Preview Stamp"
-// >
-//   🚀Stamp
-// </span>
-//               </div>
-              
-//               <div>
-//                   <a href="/static/traveler-detail.html?lot_id=${encodeURIComponent(lotId)}"
-//                     target="_blank">🧾ST</a>
-//                   |
-//                   <a href="/static/manage-lot-shippments.html?lot_id=${encodeURIComponent(lotId)}"
-//                     target="_blank">🚚Ship</a>
-//               </div>
-              
-//             <div>
-//                 <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.part_no ?? "")}"
-//                   target="_blank">📦Inventory</a>
-//             </div>
-//           </div>
-//           `;
-//       },
-//     },
+    //         return `
+    //           <div style="text-align:center; line-height:1.6;">
+    //               <div>
+    //                  <span
+    //   class="stamp-preview link"
+    //   style="cursor:pointer;"
+    //   title="Preview Stamp"
+    // >
+    //   🚀Stamp
+    // </span>
+    //               </div>
 
-{
-  title: "Shop Link",
-  width: 150,
-  field: "lot_shipped_qty",
-  hozAlign: "center",
-  headerHozAlign: "center",
+    //               <div>
+    //                   <a href="/static/traveler-detail.html?lot_id=${encodeURIComponent(lotId)}"
+    //                     target="_blank">🧾ST</a>
+    //                   |
+    //                   <a href="/static/manage-lot-shippments.html?lot_id=${encodeURIComponent(lotId)}"
+    //                     target="_blank">🚚Ship</a>
+    //               </div>
 
-  formatter: (cell) => {
-    const r = cell.getRow().getData();
-    const lotId = r.lot_id;
-    const shipped = r.lot_shipped_qty ?? 0;
+    //             <div>
+    //                 <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.part_no ?? "")}"
+    //                   target="_blank">📦Inventory</a>
+    //             </div>
+    //           </div>
+    //           `;
+    //       },
+    //     },
 
-    if (!lotId) return shipped;
+    {
+      title: "Shop Link",
+      width: 150,
+      field: "lot_shipped_qty",
+      hozAlign: "center",
+      headerHozAlign: "center",
 
-    return `
+      formatter: (cell) => {
+        const r = cell.getRow().getData();
+        const lotId = r.lot_id;
+        const shipped = r.lot_shipped_qty ?? 0;
+
+        if (!lotId) return shipped;
+
+        return `
       <div style="text-align:center; line-height:1.6;">
 
         <div>
@@ -1386,23 +1421,23 @@ function makeColumns() {
 
       </div>
     `;
-  },
+      },
 
-  cellClick: async (e, cell) => {
+      cellClick: async (e, cell) => {
 
-    if (e.target.closest(".stamp-preview")) {
+        if (e.target.closest(".stamp-preview")) {
 
-      e.preventDefault();
-      e.stopPropagation();
+          e.preventDefault();
+          e.stopPropagation();
 
-      const d = cell.getRow().getData();
+          const d = cell.getRow().getData();
 
-      await previewDrawing(d);
+          await previewDrawing(d);
 
-      return;
-    }
-  },
-},
+          return;
+        }
+      },
+    },
     // search by LOT
     //  <div>
     //              <a href="/static/inventory_admin.html?q=${encodeURIComponent(r.lot_no ?? "")}"
@@ -1699,6 +1734,8 @@ function makeColumns() {
       },
     },
 
+
+
     {
       title: "Shipped Date",
       field: "lot_last_ship_date",
@@ -1755,6 +1792,7 @@ function applyFilter() {
       const customer = String(d.customer_name || "").toLowerCase();
       const customerCode = String(d.customer_code || "").toLowerCase();
       const po = String(d.po_number || "").toLowerCase();
+      const fair = String(d.fair_note || "").toLowerCase();
 
       return (
         part.includes(q) ||
@@ -1764,7 +1802,8 @@ function applyFilter() {
         lot.includes(q) ||
         customer.includes(q) ||
         customerCode.includes(q) ||
-        po.includes(q)
+        po.includes(q) ||
+        fair.includes(q)
       );
     });
   }

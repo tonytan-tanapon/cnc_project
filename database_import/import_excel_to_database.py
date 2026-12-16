@@ -243,6 +243,13 @@ def upsert_lot(db, row):
     lot_no = str(row["Lot#"]).strip()
     part_no = str(row["Part No."]).strip()
     # po_number = str(row["PO"]).strip()
+    fair_value = row.get("AS")
+
+    fair_note = (
+        str(fair_value).strip()
+        if pd.notna(fair_value)
+        else None
+    )
 
     po_value = row["PO"]
 
@@ -319,6 +326,7 @@ def upsert_lot(db, row):
             lot_po_duedate=new_due_date,
             lot_po_qty=qty,
             status="not_start",
+            fair_note=fair_note,  # ADD
         )
         db.add(lot)
         db.flush()  # 🔥 important to get lot.id
@@ -343,6 +351,10 @@ def upsert_lot(db, row):
 
         lot.planned_qty = qty
         lot.lot_po_qty = qty
+
+        # Update FAIR number
+        if fair_note:
+            lot.fair_note = fair_note
 
         # ใช้ Due Date - 1 เดือน เหมือนตอน CREATE
         lot.lot_due_date = new_due_date
@@ -385,6 +397,10 @@ def import_excel(file_path):
 
     df.columns = df.columns.str.strip()
 
+    # Use column M if header AS is not found
+    if "AS" not in df.columns:
+        df["AS"] = df.iloc[:, 12]
+
     # =========================
     # 🔥 GROUP BY LOT (FIX MULTI ROW BUG)
     # =========================
@@ -396,6 +412,7 @@ def import_excel(file_path):
         "Rev.": "first",
         "Qty PO": "first",   # old: sum 🔥 CRITICAL
         "Due Date": "first",
+        "AS": "first",  # FAIR number
     })
 
     print("Rows after grouping:", len(df))
