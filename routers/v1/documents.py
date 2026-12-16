@@ -487,9 +487,14 @@ def get_documents(
 
     if document_type:
 
+        selected_types = [
+            value.strip()
+            for value in document_type.split(",")
+            if value.strip()
+        ]
+
         stmt = stmt.where(
-            Document.document_type
-            == document_type.strip().lower()
+            Document.document_type.in_(selected_types)
         )
 
     # --------------------------------------------------

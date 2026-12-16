@@ -226,6 +226,43 @@
             overflow-x: auto !important;
             overflow-y: auto !important;
         }
+
+        .document-type-filter {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        #documentTypeCheckboxes {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .document-type-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .document-toolbar input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            cursor: pointer;
+        }
     </style>
 
 </head>
@@ -249,13 +286,16 @@
                 <input type="search" id="searchInput" placeholder="Search PO, Lot, Part or Filename..."
                     autocomplete="off">
 
-                <select id="documentType">
+                <div class="document-type-filter">
 
-                    <option value="">
-                        All Document Types
-                    </option>
+                    <label class="document-type-option">
+                        <input type="checkbox" id="allDocumentTypes" checked>
+                        <strong>All Document Types</strong>
+                    </label>
 
-                </select>
+                    <div id="documentTypeCheckboxes"></div>
+
+                </div>
 
                 <button id="searchBtn" class="doc-btn doc-btn-primary">
                     Search
@@ -322,24 +362,16 @@
     </div>
 
 
-    <!-- Tabulator JS -->
+   <!-- Navigation Sidebar -->
+<script type="module"
+        src="/static/js/nav-loader.js"></script>
 
-    <script src="/static/vendor/tabulator/tabulator.min.js"></script>
+<!-- Tabulator JS -->
+<script src="/static/vendor/tabulator/tabulator.min.js"></script>
 
-    <!-- Document Management JS -->
-
-    <script type="module" src="/static/js/documents_admin.js">
-    </script>
-
-
-    <!-- Navigation Sidebar -->
-    <script type="module" src="/static/js/nav-loader.js"></script>
-
-    <!-- Tabulator JS -->
-    <script src="/static/vendor/tabulator/tabulator.min.js"></script>
-
-    <!-- Document Management JS -->
-    <script type="module" src="/static/js/documents_admin.js"></script>
+<!-- Document Management JS -->
+<script type="module"
+        src="/static/js/documents_admin.js"></script>
 </body>
 
 </html>

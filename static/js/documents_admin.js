@@ -132,77 +132,102 @@ function formatDate(value) {
 // ==================================================
 // LOAD DOCUMENT TYPES
 // ==================================================
-
 async function loadDocumentTypes() {
+    const container = $("documentTypeCheckboxes");
 
-    try {
+    const types = await jfetch(`${API_URL}/types`);
 
-        const types = await jfetch(
-            `${API_URL}/types`
+    const selectedTypes = (
+        urlParams.get("document_type") || ""
+    ).split(",").filter(Boolean);
+
+    container.replaceChildren();
+
+    for (const type of types) {
+        const label = document.createElement("label");
+
+        label.className = "document-type-option";
+
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.name = "document_type";
+        checkbox.value = type;
+
+        checkbox.checked =
+            selectedTypes.length === 0 ||
+            selectedTypes.includes(type);
+
+        label.appendChild(checkbox);
+
+        label.appendChild(
+            document.createTextNode(
+                DOCUMENT_TYPES[type] || type
+            )
         );
 
-        const select = $("documentType");
-
-        for (const type of types) {
-
-            const option = document.createElement(
-                "option"
-            );
-
-            option.value = type;
-
-            option.textContent =
-                DOCUMENT_TYPES[type] || type;
-
-            select.appendChild(option);
-
-        }
-
-        select.value =
-            urlParams.get("document_type") || "";
-
-    } catch (error) {
-
-        console.error(
-            "Failed to load document types:",
-            error
-        );
-
+        container.appendChild(label);
     }
 
+    updateAllDocumentTypes();
 }
 
+function getDocumentTypeCheckboxes() {
+    return Array.from(
+        document.querySelectorAll(
+            '#documentTypeCheckboxes input[type="checkbox"]'
+        )
+    );
+}
+
+function updateAllDocumentTypes() {
+    const boxes = getDocumentTypeCheckboxes();
+
+    const checkedCount = boxes.filter(
+        box => box.checked
+    ).length;
+
+    $("allDocumentTypes").checked =
+        boxes.length > 0 &&
+        checkedCount === boxes.length;
+
+    $("allDocumentTypes").indeterminate =
+        checkedCount > 0 &&
+        checkedCount < boxes.length;
+}
 
 // ==================================================
 // BUILD SEARCH PARAMETERS
 // ==================================================
 
 function getSearchParams() {
-
     const params = {};
 
     const q = $("searchInput").value.trim();
 
-    const documentType = $("documentType").value;
+    const boxes = getDocumentTypeCheckboxes();
+
+    const selectedTypes = boxes
+        .filter(box => box.checked)
+        .map(box => box.value);
 
     if (q) {
         params.q = q;
     }
 
-    if (documentType) {
-        params.document_type = documentType;
+    if (selectedTypes.length === 0) {
+        params.document_type = "__none__";
+    } else {
+        params.document_type = selectedTypes.join(",");
     }
 
     for (const [key, value] of Object.entries(exactFilters)) {
-
         if (value) {
             params[key] = value;
         }
-
     }
 
     return params;
-
 }
 
 
@@ -354,6 +379,52 @@ function multilineFormatter(cell) {
     return div;
 }
 
+function createLotSearchButton(lotNo) {
+
+    const btn = document.createElement("button");
+
+    btn.type = "button";
+    btn.textContent = "🔍";
+    btn.title = `Search documents for ${lotNo}`;
+    btn.setAttribute("aria-label", btn.title);
+
+    btn.style.border = "none";
+    btn.style.background = "transparent";
+    btn.style.cursor = "pointer";
+    btn.style.padding = "0 4px";
+    btn.style.marginLeft = "4px";
+    btn.style.fontSize = "12px";
+
+    btn.addEventListener("click", (event) => {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        clearTimeout(searchTimer);
+
+        // Clear previous exact filters
+        exactFilters = {
+            po_number: "",
+            lot_number: "",
+            part_number: "",
+            revision: "",
+        };
+
+        // Put Lot No into search box
+        $("searchInput").value = lotNo;
+
+        // Search immediately
+        searchDocuments();
+
+    });
+
+    btn.addEventListener("dblclick", (event) => {
+        event.stopPropagation();
+    });
+
+    return btn;
+}
+
 function lotLinkFormatter(cell) {
 
     const data = cell.getRow().getData();
@@ -364,16 +435,26 @@ function lotLinkFormatter(cell) {
     container.style.lineHeight = "24px";
     container.style.whiteSpace = "pre";
 
-    if (!relations.length) {
-        container.textContent = cell.getValue() || "";
-        return container;
-    }
+    // Use database Lot No when no relations exist
+    const lots = relations.length
+        ? relations
+        : String(cell.getValue() || "")
+            .split("\n")
+            .filter(Boolean)
+            .map(lotNo => ({
+                lot_number: lotNo,
+                lot_id: null
+            }));
 
-    for (const relation of relations) {
+    for (const relation of lots) {
+
+        const lotNo = relation.lot_number || "";
 
         const line = document.createElement("div");
 
         line.style.height = "24px";
+        line.style.display = "flex";
+        line.style.alignItems = "center";
 
         if (relation.lot_id) {
 
@@ -382,7 +463,7 @@ function lotLinkFormatter(cell) {
             link.href =
                 `/static/traveler-detail.html?lot_id=${encodeURIComponent(relation.lot_id)}`;
 
-            link.textContent = relation.lot_number || "";
+            link.textContent = lotNo;
 
             link.target = "_blank";
             link.rel = "noopener noreferrer";
@@ -403,8 +484,18 @@ function lotLinkFormatter(cell) {
 
         } else {
 
-            line.textContent = relation.lot_number || "";
+            const span = document.createElement("span");
 
+            span.textContent = lotNo;
+
+            line.appendChild(span);
+        }
+
+        // Add search icon beside Lot No
+        if (lotNo) {
+            line.appendChild(
+                createLotSearchButton(lotNo)
+            );
         }
 
         container.appendChild(line);
@@ -504,13 +595,13 @@ function createTable() {
 
         columns: [
 
-            {
-                title: "ID",
-                field: "id",
-                width: 75,
-                hozAlign: "center",
-                headerSort: false,
-            },
+            // {
+            //     title: "ID",
+            //     field: "id",
+            //     width: 75,
+            //     hozAlign: "center",
+            //     headerSort: false,
+            // },
 
             {
                 title: "Document Type",
@@ -585,7 +676,7 @@ function createTable() {
                 formatter: multilineFormatter,
             },
 
-           
+
 
             {
                 title: "File Name",
@@ -605,7 +696,7 @@ function createTable() {
                 },
             },
 
-           
+
 
             {
                 title: "Modified",
@@ -701,7 +792,11 @@ function clearSearch() {
 
     $("searchInput").value = "";
 
-    $("documentType").value = "";
+    getDocumentTypeCheckboxes().forEach(box => {
+        box.checked = true;
+    });
+
+    updateAllDocumentTypes();
 
     exactFilters = {
         po_number: "",
@@ -769,9 +864,26 @@ function bindEvents() {
 
     // Document type filter
 
-    $("documentType").addEventListener(
+    // Select or deselect all document types
+    $("allDocumentTypes").addEventListener(
         "change",
-        searchDocuments
+        function () {
+            getDocumentTypeCheckboxes().forEach(box => {
+                box.checked = this.checked;
+            });
+
+            updateAllDocumentTypes();
+            searchDocuments();
+        }
+    );
+
+    // Individual document type checkbox
+    $("documentTypeCheckboxes").addEventListener(
+        "change",
+        function () {
+            updateAllDocumentTypes();
+            searchDocuments();
+        }
     );
 
 
