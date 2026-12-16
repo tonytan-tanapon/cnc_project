@@ -835,37 +835,37 @@ function makeColumns() {
     },
 
 
-    {
-      title: "Part Detail Extra",
-      field: "part_detail_extra",
-      width: 200,
+    // {
+    //   title: "Part Detail Extra",
+    //   field: "part_detail_extra",
+    //   width: 200,
 
-      editor: "textarea",
+    //   editor: "textarea",
 
-      variableHeight: true,
-      formatter: formatPartDetail,
+    //   variableHeight: true,
+    //   formatter: formatPartDetail,
 
-      cellEdited: async (cell) => {
-        const d = cell.getRow().getData();
+    //   cellEdited: async (cell) => {
+    //     const d = cell.getRow().getData();
 
-        const res = await fetch(
-          `/api/v1/parts/${d.part_id}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              part_detail_extra: cell.getValue()
-            })
-          }
-        );
+    //     const res = await fetch(
+    //       `/api/v1/parts/${d.part_id}`,
+    //       {
+    //         method: "PATCH",
+    //         headers: {
+    //           "Content-Type": "application/json"
+    //         },
+    //         body: JSON.stringify({
+    //           part_detail_extra: cell.getValue()
+    //         })
+    //       }
+    //     );
 
-        if (!res.ok) {
-          alert("Failed to update Part Detail Extra");
-        }
-      },
-    },
+    //     if (!res.ok) {
+    //       alert("Failed to update Part Detail Extra");
+    //     }
+    //   },
+    // },
     // {
     //   title: "Part Detail",
     //   field: "part_detail",
