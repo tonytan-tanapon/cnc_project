@@ -341,8 +341,77 @@ function actionFormatter(cell) {
     return container;
 
 }
+function multilineFormatter(cell) {
+    const value = cell.getValue();
 
+    const div = document.createElement("div");
 
+    div.style.whiteSpace = "pre";
+    div.style.lineHeight = "24px";
+
+    div.textContent = value ?? "";
+
+    return div;
+}
+
+function lotLinkFormatter(cell) {
+
+    const data = cell.getRow().getData();
+    const relations = data.relations || [];
+
+    const container = document.createElement("div");
+
+    container.style.lineHeight = "24px";
+    container.style.whiteSpace = "pre";
+
+    if (!relations.length) {
+        container.textContent = cell.getValue() || "";
+        return container;
+    }
+
+    for (const relation of relations) {
+
+        const line = document.createElement("div");
+
+        line.style.height = "24px";
+
+        if (relation.lot_id) {
+
+            const link = document.createElement("a");
+
+            link.href =
+                `/static/traveler-detail.html?lot_id=${encodeURIComponent(relation.lot_id)}`;
+
+            link.textContent = relation.lot_number || "";
+
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+
+            link.style.color = "#2563eb";
+            link.style.textDecoration = "underline";
+            link.style.cursor = "pointer";
+
+            link.addEventListener("click", (event) => {
+                event.stopPropagation();
+            });
+
+            link.addEventListener("dblclick", (event) => {
+                event.stopPropagation();
+            });
+
+            line.appendChild(link);
+
+        } else {
+
+            line.textContent = relation.lot_number || "";
+
+        }
+
+        container.appendChild(line);
+    }
+
+    return container;
+}
 // ==================================================
 // CREATE TABULATOR TABLE
 // ==================================================
@@ -352,7 +421,7 @@ function createTable() {
     table = new Tabulator("#documentsTable", {
 
         layout: "fitData",
-responsiveLayout: false,
+        responsiveLayout: false,
 
         height: "calc(100vh - 180px)",
 
@@ -474,17 +543,18 @@ responsiveLayout: false,
             {
                 title: "Lot No",
                 field: "lot_number",
-                width: 120,
+                width: 130,
                 headerSort: false,
-                formatter: "plaintext",
+                variableHeight: true,
+                formatter: lotLinkFormatter,
             },
-
             {
                 title: "Part No",
                 field: "part_number",
-                width: 150,
+                width: 160,
                 headerSort: false,
-                formatter: "plaintext",
+                variableHeight: true,
+                formatter: multilineFormatter,
             },
 
             {
@@ -493,8 +563,29 @@ responsiveLayout: false,
                 width: 65,
                 hozAlign: "center",
                 headerSort: false,
-                formatter: "plaintext",
+                variableHeight: true,
+                formatter: multilineFormatter,
             },
+
+            {
+                title: "Customer PO",
+                field: "customer_po",
+                width: 140,
+                headerSort: false,
+                variableHeight: true,
+                formatter: multilineFormatter,
+            },
+
+            {
+                title: "Customer",
+                field: "customer_code",
+                width: 120,
+                headerSort: false,
+                variableHeight: true,
+                formatter: multilineFormatter,
+            },
+
+           
 
             {
                 title: "File Name",
@@ -514,21 +605,7 @@ responsiveLayout: false,
                 },
             },
 
-            {
-                title: "Size",
-                field: "file_size",
-                width: 95,
-                hozAlign: "right",
-                headerSort: false,
-
-                formatter: function (cell) {
-
-                    return formatFileSize(
-                        cell.getValue()
-                    );
-
-                },
-            },
+           
 
             {
                 title: "Modified",

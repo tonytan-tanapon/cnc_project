@@ -4,8 +4,7 @@
 <head>
     <meta charset="UTF-8">
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>Documents · Topnotch – MFG</title>
 
@@ -14,8 +13,7 @@
     <link rel="stylesheet" href="/static/css/crud-page.css">
 
     <!-- Tabulator -->
-    <link rel="stylesheet"
-          href="/static/vendor/tabulator/tabulator_modern.min.css">
+    <link rel="stylesheet" href="/static/vendor/tabulator/tabulator_modern.min.css">
 
     <style>
         .document-page {
@@ -143,82 +141,104 @@
         }
 
         .app {
-    min-width: 0;
-}
+            min-width: 0;
+        }
 
-.document-page {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-}
+        .document-page {
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
 
-#documentsTable {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-}
+        #documentsTable {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
 
-#documentsTable .tabulator-tableholder {
-    overflow-x: auto !important;
-    overflow-y: auto !important;
-}
-html,
-body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-}
+        #documentsTable .tabulator-tableholder {
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+        }
 
-.documents-app {
-    display: block;
-    width: 100%;
-    height: 100vh;
-    min-width: 0;
-}
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+        }
 
-.document-page {
-    display: block;
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-    padding: 16px;
-    box-sizing: border-box;
-}
+        .app {
+            min-width: 0;
+        }
 
-.document-toolbar {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-}
+        .document-page {
+            width: 100%;
+            max-width: none;
+            min-width: 0;
+            padding: 16px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
 
-#searchInput {
-    flex: 1;
-    min-width: 250px;
-}
+        #documentsTable {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
 
-#documentsTable {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-}
+        #documentsTable .tabulator-tableholder {
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+        }
 
-#documentsTable .tabulator-tableholder {
-    overflow-x: auto !important;
-    overflow-y: auto !important;
-}
+        .document-page {
+            display: block;
+            width: 100%;
+            max-width: none;
+            min-width: 0;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+
+        .document-toolbar {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        #searchInput {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        #documentsTable {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        #documentsTable .tabulator-tableholder {
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+        }
     </style>
 
 </head>
 
 <body>
 
-    <div class="documents-app">
+    <div class="app">
 
-    <main class="document-page">
+        <aside class="sidebar">
+            <div id="navSlot" data-nav-slot></div>
+        </aside>
+
+        <main class="main main--edge document-page">
 
             <h2>Document Management</h2>
 
@@ -226,12 +246,8 @@ body {
 
             <div class="document-toolbar">
 
-                <input
-                    type="search"
-                    id="searchInput"
-                    placeholder="Search PO, Lot, Part or Filename..."
-                    autocomplete="off"
-                >
+                <input type="search" id="searchInput" placeholder="Search PO, Lot, Part or Filename..."
+                    autocomplete="off">
 
                 <select id="documentType">
 
@@ -241,21 +257,15 @@ body {
 
                 </select>
 
-                <button
-                    id="searchBtn"
-                    class="doc-btn doc-btn-primary">
+                <button id="searchBtn" class="doc-btn doc-btn-primary">
                     Search
                 </button>
 
-                <button
-                    id="clearBtn"
-                    class="doc-btn">
+                <button id="clearBtn" class="doc-btn">
                     Clear
                 </button>
 
-                <button
-                    id="refreshBtn"
-                    class="doc-btn">
+                <button id="refreshBtn" class="doc-btn">
                     Refresh
                 </button>
 
@@ -276,40 +286,27 @@ body {
 
     <!-- PDF Preview Modal -->
 
-    <div
-        id="pdfModal"
-        class="pdf-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pdfTitle">
+    <div id="pdfModal" class="pdf-modal" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
 
         <div class="pdf-modal-content">
 
             <div class="pdf-modal-header">
 
-                <div
-                    id="pdfTitle"
-                    class="pdf-modal-title">
+                <div id="pdfTitle" class="pdf-modal-title">
                     PDF Preview
                 </div>
 
                 <div class="pdf-modal-actions">
 
-                    <button
-                        id="openPdfBtn"
-                        class="doc-btn">
+                    <button id="openPdfBtn" class="doc-btn">
                         Open New Tab
                     </button>
 
-                    <button
-                        id="downloadPdfBtn"
-                        class="doc-btn doc-btn-primary">
+                    <button id="downloadPdfBtn" class="doc-btn doc-btn-primary">
                         Download
                     </button>
 
-                    <button
-                        id="closePdfBtn"
-                        class="doc-btn">
+                    <button id="closePdfBtn" class="doc-btn">
                         Close
                     </button>
 
@@ -317,10 +314,7 @@ body {
 
             </div>
 
-            <iframe
-                id="pdfFrame"
-                title="PDF Preview"
-                src="about:blank">
+            <iframe id="pdfFrame" title="PDF Preview" src="about:blank">
             </iframe>
 
         </div>
@@ -334,11 +328,18 @@ body {
 
     <!-- Document Management JS -->
 
-    <script
-        type="module"
-        src="/static/js/documents_admin.js">
+    <script type="module" src="/static/js/documents_admin.js">
     </script>
 
+
+    <!-- Navigation Sidebar -->
+    <script type="module" src="/static/js/nav-loader.js"></script>
+
+    <!-- Tabulator JS -->
+    <script src="/static/vendor/tabulator/tabulator.min.js"></script>
+
+    <!-- Document Management JS -->
+    <script type="module" src="/static/js/documents_admin.js"></script>
 </body>
 
 </html>

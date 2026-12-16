@@ -2,7 +2,7 @@ import logging
 import time
 
 from pathlib import Path
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.dialects.postgresql import insert
 
 from database import get_db
@@ -20,6 +20,7 @@ from services.pdf_parser import parse_filename
 logger = logging.getLogger("pdf_reconcile")
 
 BATCH_SIZE = 500
+ALLOW_DELETE = True
 
 
 # --------------------------------------------------
@@ -94,6 +95,7 @@ def reconcile_documents():
         "updated": 0,
         "unchanged": 0,
         "missing": 0,
+        "deleted": 0,
         "skipped_folders": 0,
         "failed_folders": 0,
     }
@@ -288,9 +290,33 @@ def reconcile_documents():
 
                             stats["missing"] += 1
 
-                            print(
-                                f"MISSING | {file_path}"
-                            )
+                            print(f"MISSING | {file_path}")
+
+                            if ALLOW_DELETE:
+
+                                # Verify NAS folder is still accessible
+                                if not Path(folder).is_dir():
+                                    raise OSError(
+                                        f"Folder disconnected: {folder}"
+                                    )
+
+                                # Verify file is still missing
+                                try:
+                                    Path(file_path).stat()
+
+                                except FileNotFoundError:
+
+                                    stmt = delete(Document).where(
+                                        Document.file_path ==
+                                        existing_documents[file_path].file_path
+                                    )
+
+                                    result = db.execute(stmt)
+                                    db.commit()
+
+                                    stats["deleted"] += result.rowcount
+
+                                    print(f"DELETED DB RECORD | {file_path}")
 
                         except OSError as error:
 
@@ -347,6 +373,7 @@ def reconcile_documents():
         print(f"Updated PDFs:     {stats['updated']:,}")
         print(f"Unchanged PDFs:   {stats['unchanged']:,}")
         print(f"Missing PDFs:     {stats['missing']:,}")
+        print(f"Deleted records:  {stats['deleted']:,}")
         print(f"Skipped folders:  {stats['skipped_folders']:,}")
         print(f"Failed folders:   {stats['failed_folders']:,}")
 

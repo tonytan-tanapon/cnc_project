@@ -31,7 +31,7 @@ RETRY_SECONDS = 10
 MAX_RETRIES = 5
 
 # Set False to prevent automatic database deletion
-ALLOW_DELETE = False
+ALLOW_DELETE = True
 
 logging.basicConfig(
     level=logging.INFO,

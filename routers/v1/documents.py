@@ -4,11 +4,21 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_, and_, func, union
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Document
+from models import (
+    Document,
+    ShopTravelerStep,
+    ShopTravelerStepLog,
+    ShopTraveler,
+    ProductionLot,
+    Part,
+    PartRevision,
+    PO,
+    Customer,
+)
 
 
 router = APIRouter(
@@ -30,20 +40,266 @@ ALLOWED_ROOTS = [
 # ==================================================
 # SERIALIZE DOCUMENT
 # ==================================================
+# ==================================================
+# DOCUMENT RELATIONSHIPS
+# ==================================================
 
-def serialize_document(document):
+def normalize(column):
+    return func.upper(func.trim(column))
+
+
+def build_document_relations():
+
+    # Supplier PO from traveler steps
+    step_po = (
+        select(
+            normalize(
+                ShopTravelerStep.supplier_po
+            ).label("supplier_po"),
+
+            ShopTraveler.lot_id.label("lot_id"),
+        )
+        .join(
+            ShopTraveler,
+            ShopTraveler.id == ShopTravelerStep.traveler_id
+        )
+        .where(
+            func.nullif(
+                func.trim(ShopTravelerStep.supplier_po), ""
+            ).is_not(None)
+        )
+    )
+
+    # Supplier PO from traveler step logs
+    log_po = (
+        select(
+            normalize(
+                ShopTravelerStepLog.supplier_po
+            ).label("supplier_po"),
+
+            ShopTraveler.lot_id.label("lot_id"),
+        )
+        .join(
+            ShopTravelerStep,
+            ShopTravelerStep.id == ShopTravelerStepLog.step_id
+        )
+        .join(
+            ShopTraveler,
+            ShopTraveler.id == ShopTravelerStep.traveler_id
+        )
+        .where(
+            func.nullif(
+                func.trim(ShopTravelerStepLog.supplier_po), ""
+            ).is_not(None)
+        )
+    )
+
+    # UNION removes duplicate PO/Lot combinations
+    supplier_po_lots = union(
+        step_po,
+        log_po
+    ).cte("supplier_po_lots")
+
+    # Match documents using supplier PO
+    supplier_documents = (
+        select(
+            Document.id.label("document_id"),
+            supplier_po_lots.c.lot_id.label("lot_id"),
+        )
+        .join(
+            supplier_po_lots,
+            normalize(Document.po_number)
+            == supplier_po_lots.c.supplier_po
+        )
+        .where(
+            Document.document_type.in_([
+                "supplier_po",
+                "supplier_cert",
+                "material_cert"
+            ])
+        )
+    )
+
+    # Match documents using lot number
+    lot_documents = (
+        select(
+            Document.id.label("document_id"),
+            ProductionLot.id.label("lot_id"),
+        )
+        .join(
+            ProductionLot,
+            normalize(Document.lot_number)
+            == normalize(ProductionLot.lot_no)
+        )
+        .where(
+            Document.document_type.in_([
+                "cofc",
+                "lot_open",
+                "lot_closed",
+            ])
+        )
+    )
+
+    document_lots = union(
+        supplier_documents,
+        lot_documents
+    ).cte("document_lots")
+
+    # Retrieve production information
+    relations = (
+        select(
+            document_lots.c.document_id,
+            ProductionLot.id.label("lot_id"),
+            ProductionLot.lot_no.label("lot_number"),
+
+            Part.part_no.label("part_number"),
+
+            PartRevision.rev.label("revision"),
+
+            PO.po_number.label("customer_po"),
+
+            Customer.code.label("customer_code"),
+
+            Customer.name.label("customer_name"),
+        )
+        .select_from(document_lots)
+        .join(
+            ProductionLot,
+            ProductionLot.id == document_lots.c.lot_id
+        )
+        .outerjoin(
+            Part,
+            Part.id == ProductionLot.part_id
+        )
+        .outerjoin(
+            PartRevision,
+            and_(
+                PartRevision.id
+                == ProductionLot.part_revision_id,
+
+                PartRevision.part_id
+                == ProductionLot.part_id,
+            )
+        )
+        .outerjoin(
+            PO,
+            PO.id == ProductionLot.po_id
+        )
+        .outerjoin(
+            Customer,
+            Customer.id == PO.customer_id
+        )
+        .distinct()
+    )
+
+    return relations.subquery("document_relations")
+
+
+# ==================================================
+# LOAD DOCUMENT RELATIONSHIPS
+# ==================================================
+
+def load_document_relations(db, document_ids):
+
+    if not document_ids:
+        return {}
+
+    relations = build_document_relations()
+
+    stmt = (
+        select(relations)
+        .where(
+            relations.c.document_id.in_(document_ids)
+        )
+        .order_by(
+            relations.c.document_id,
+            relations.c.lot_number,
+        )
+    )
+
+    rows = db.execute(stmt).mappings().all()
+
+    result = {}
+
+    for row in rows:
+
+        document_id = row["document_id"]
+
+        result.setdefault(document_id, []).append({
+            "lot_id": row["lot_id"],
+            "lot_number": row["lot_number"],
+            "part_number": row["part_number"],
+            "revision": row["revision"],
+            "customer_po": row["customer_po"],
+            "customer_code": row["customer_code"],
+            "customer_name": row["customer_name"],
+        })
+
+    return result
+
+
+# ==================================================
+# SERIALIZE DOCUMENT
+# ==================================================
+
+def serialize_document(document, relations=None):
+
+    relations = relations or []
+
+    def get_values(field, fallback=None):
+
+        if not relations:
+            return fallback or ""
+
+        values = [
+            str(row.get(field) or "")
+            for row in relations
+        ]
+
+        if not any(values):
+            return fallback or ""
+
+        # Keep the values aligned with each lot
+        return "\n".join(values)
 
     return {
         "id": document.id,
+
         "document_type": document.document_type,
+
         "po_number": document.po_number,
-        "lot_number": document.lot_number,
-        "part_number": document.part_number,
-        "revision": document.revision,
+
+        "lot_number": get_values(
+            "lot_number",
+            document.lot_number
+        ),
+
+        "part_number": get_values(
+            "part_number",
+            document.part_number
+        ),
+
+        "revision": get_values(
+            "revision",
+            document.revision
+        ),
+
+        "customer_po": get_values("customer_po"),
+
+        "customer_code": get_values("customer_code"),
+
+        "customer_name": get_values("customer_name"),
+
+        "relations": relations,
+
         "file_name": document.file_name,
+
         "file_size": document.file_size,
+
         "modified_at": document.modified_at,
+
         "indexed_at": document.indexed_at,
+
         "note": document.note,
 
         "preview_url": (
@@ -54,7 +310,6 @@ def serialize_document(document):
             f"/api/v1/documents/{document.id}/download"
         ),
     }
-
 
 # ==================================================
 # VALIDATE FILE PATH
@@ -139,6 +394,9 @@ def get_document_types(
 # ==================================================
 # SEARCH DOCUMENTS
 # ==================================================
+# ==================================================
+# SEARCH DOCUMENTS
+# ==================================================
 
 @router.get("")
 def get_documents(
@@ -155,6 +413,10 @@ def get_documents(
 
     revision: Optional[str] = None,
 
+    customer: Optional[str] = None,
+
+    customer_po: Optional[str] = None,
+
     page: int = Query(default=1, ge=1),
 
     size: int = Query(default=100, ge=1, le=500),
@@ -163,7 +425,23 @@ def get_documents(
 
 ):
 
+    relations = build_document_relations()
+
     stmt = select(Document)
+
+    # Check whether a document has matching relations
+    def related_exists(*conditions):
+
+        return (
+            select(1)
+            .select_from(relations)
+            .where(
+                relations.c.document_id == Document.id,
+                *conditions
+            )
+            .correlate(Document)
+            .exists()
+        )
 
     # --------------------------------------------------
     # GENERAL SEARCH
@@ -176,10 +454,30 @@ def get_documents(
         stmt = stmt.where(
             or_(
                 Document.file_name.ilike(keyword),
+
                 Document.po_number.ilike(keyword),
+
                 Document.lot_number.ilike(keyword),
+
                 Document.part_number.ilike(keyword),
+
                 Document.revision.ilike(keyword),
+
+                related_exists(
+                    or_(
+                        relations.c.lot_number.ilike(keyword),
+
+                        relations.c.part_number.ilike(keyword),
+
+                        relations.c.revision.ilike(keyword),
+
+                        relations.c.customer_po.ilike(keyword),
+
+                        relations.c.customer_code.ilike(keyword),
+
+                        relations.c.customer_name.ilike(keyword),
+                    )
+                )
             )
         )
 
@@ -195,51 +493,101 @@ def get_documents(
         )
 
     # --------------------------------------------------
-    # FILTER PO NUMBER
+    # FILTER SUPPLIER PO NUMBER
     # --------------------------------------------------
 
     if po_number:
 
         stmt = stmt.where(
-            Document.po_number
+            normalize(Document.po_number)
             == po_number.strip().upper()
         )
 
     # --------------------------------------------------
-    # FILTER LOT NUMBER
+    # FILTER PRODUCTION REFERENCES
     # --------------------------------------------------
+
+    relation_filters = []
+    document_filters = []
 
     if lot_number:
 
-        stmt = stmt.where(
-            Document.lot_number
-            == lot_number.strip().upper()
+        value = lot_number.strip().upper()
+
+        relation_filters.append(
+            normalize(relations.c.lot_number) == value
         )
 
-    # --------------------------------------------------
-    # FILTER PART NUMBER
-    # --------------------------------------------------
+        document_filters.append(
+            normalize(Document.lot_number) == value
+        )
 
     if part_number:
 
-        stmt = stmt.where(
-            Document.part_number
-            == part_number.strip().upper()
+        value = part_number.strip().upper()
+
+        relation_filters.append(
+            normalize(relations.c.part_number) == value
         )
 
-    # --------------------------------------------------
-    # FILTER REVISION
-    # --------------------------------------------------
+        document_filters.append(
+            normalize(Document.part_number) == value
+        )
 
     if revision:
 
-        stmt = stmt.where(
-            Document.revision
-            == revision.strip().upper()
+        value = revision.strip().upper()
+
+        relation_filters.append(
+            normalize(relations.c.revision) == value
         )
 
+        document_filters.append(
+            normalize(Document.revision) == value
+        )
+
+    if customer:
+
+        value = customer.strip().upper()
+
+        relation_filters.append(
+            or_(
+                normalize(relations.c.customer_code) == value,
+                normalize(relations.c.customer_name) == value,
+            )
+        )
+
+    if customer_po:
+
+        value = customer_po.strip().upper()
+
+        relation_filters.append(
+            normalize(relations.c.customer_po) == value
+        )
+
+    if relation_filters:
+
+        if document_filters and not customer and not customer_po:
+
+            stmt = stmt.where(
+                or_(
+                    related_exists(*relation_filters),
+
+                    and_(
+                        ~related_exists(),
+                        *document_filters
+                    )
+                )
+            )
+
+        else:
+
+            stmt = stmt.where(
+                related_exists(*relation_filters)
+            )
+
     # --------------------------------------------------
-    # COUNT TOTAL RECORDS
+    # COUNT TOTAL DOCUMENTS
     # --------------------------------------------------
 
     count_stmt = (
@@ -268,6 +616,20 @@ def get_documents(
         stmt
     ).scalars().all()
 
+    # --------------------------------------------------
+    # LOAD RELATED PRODUCTION DATA
+    # --------------------------------------------------
+
+    document_ids = [
+        document.id
+        for document in documents
+    ]
+
+    relation_map = load_document_relations(
+        db,
+        document_ids
+    )
+
     last_page = max(
         1,
         (total + size - 1) // size
@@ -275,18 +637,23 @@ def get_documents(
 
     return {
         "total": total,
+
         "page": page,
+
         "size": size,
+
         "last_page": last_page,
+
         "last_row": total,
 
         "data": [
-            serialize_document(document)
+            serialize_document(
+                document,
+                relation_map.get(document.id, [])
+            )
             for document in documents
         ],
     }
-
-
 # ==================================================
 # GET SINGLE DOCUMENT
 # ==================================================
@@ -311,7 +678,15 @@ def get_document(
             detail="Document not found"
         )
 
-    return serialize_document(document)
+    relation_map = load_document_relations(
+        db,
+        [document.id]
+    )
+
+    return serialize_document(
+        document,
+        relation_map.get(document.id, [])
+    )
 
 
 # ==================================================
