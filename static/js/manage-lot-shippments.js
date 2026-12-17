@@ -606,7 +606,7 @@ function initShipmentTable() {
         editor: "textarea",
         formatter: "textarea",
         variableHeight: true,
-        width: 160,
+        width: 200,
 
         cellEdited: async (cell) => {
           const row = cell.getRow().getData();
@@ -982,7 +982,7 @@ function initShipmentTable() {
         editor: "textarea",
         formatter: "textarea",
         variableHeight: true,
-        width: 300,
+        width: 400,
         cellEdited: updateField("notes"),
       },
 
