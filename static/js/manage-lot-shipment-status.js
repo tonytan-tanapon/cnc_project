@@ -199,7 +199,7 @@ function makeColumns() {
     {
       title: "Copy",
       download: false,
-      width: 90,
+      width: 85,
       hozAlign: "center",
       formatter: () => `
         <button style="
@@ -228,7 +228,7 @@ function makeColumns() {
     {
       title: "Lot",
       field: "lot_no",
-      width: 200,
+      width: 150,
       variableHeight: true,
 
       sorter: (a, b) => {
@@ -374,7 +374,7 @@ function makeColumns() {
       title: "PO<br><small>Ship/Total(Rem)</small>",
       titleDownload: "PO",
       field: "po_number",
-      width: 160,
+      width: 150,
       hozAlign: "center",
       headerHozAlign: "center",
 
@@ -434,7 +434,7 @@ function makeColumns() {
     {
       title: "Part",
       field: "part_no",
-      width: 250,
+      width: 200,
 
       formatter: (cell) => {
         const d = cell.getData();
@@ -768,9 +768,9 @@ function makeColumns() {
     //     },
     //   },
     {
-      title: "FAIR",
+      title: "FA",
       field: "fair_note",
-      width: 120,
+      width: 70,
       hozAlign: "center",
       headerHozAlign: "center",
       formatter: "plaintext",
