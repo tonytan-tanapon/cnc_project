@@ -681,6 +681,9 @@ async function setLotStatus(
     body: JSON.stringify(payload)
   });
 
+  $("status").value = status;
+  $("notes").value = note;
+
   if (status === "completed" && selectedDate) {
     $("created_at").value = selectedDate;
     $("lot_due_date").value = selectedDate;
