@@ -444,12 +444,11 @@
     }
 
 
-  .tabulator .tabulator-cell.supplier-note-cell {
-    white-space: pre-wrap !important;
-    overflow-wrap: anywhere !important;
-    text-overflow: clip !important;
-  }
-
+    .tabulator .tabulator-cell.supplier-note-cell {
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere !important;
+      text-overflow: clip !important;
+    }
   </style>
 </head>
 
@@ -600,7 +599,7 @@
                 <option value="completed">
                   Completed
                 </option>
-                
+
                 <option value="creating">
                   Creating
                 </option>
@@ -617,7 +616,7 @@
                 <option value="wip">
                   WIP
                 </option>
-                
+
 
               </select>
             </div>
@@ -688,8 +687,12 @@
 
           <button id="btnAddStep" class="btn-mini">+ Add Step</button>
 
-          <input type="text" id="fromLot" style=" width:100px;    flex:none;" placeholder="From Lot..." />
-          <input type="text" id="fromLotQTY" style=" width:100px;    flex:none;" placeholder="Lot QTY..." />
+          <input type="text" id="fromLot" style="width:100px; flex:none;" placeholder="From Lot..." />
+
+          <input type="text" id="fromLotQTY" style="width:100px; flex:none;" placeholder="Lot QTY..." />
+
+          <input type="date" id="fromLotDate" style="width:140px; flex:none;" />
+
           <button id="btnFromLot" class="btn-mini">+ From Lot</button>
 
           <button id="btnFromBlank" class="btn-mini">+ Blank</button>

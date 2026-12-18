@@ -15,12 +15,13 @@ WITH base AS (
         pl.lot_po_duedate,
         pl.planned_qty,
         pl.planned_ship_qty AS lot_planned_ship_qty,
+        pl.lot_po_qty AS lot_po_qty,
         pl.note AS lot_note,
 
         po.id AS po_id,
         po.po_number,
         pol.id AS po_line_id,
-        pol.qty_ordered AS po_qty_total,
+       
         pol.due_date AS po_line_due_date,
 
         cu.id AS customer_id,
@@ -30,6 +31,8 @@ WITH base AS (
         p.id AS part_id,
         p.part_no,
         p.name AS part_name,
+        p.part_detail,
+        p.part_detail_extra,
         pr.id AS part_revision_id,
         pr.rev AS revision,
 
@@ -53,10 +56,25 @@ WITH base AS (
         po.id, po.po_number,
         pol.id, pol.qty_ordered, pol.due_date,
         cu.id, cu.name, cu.code,
-        p.id, p.part_no, p.name,
+        p.id, p.part_no, p.name, p.part_detail, p.part_detail_extra,
         pr.id, pr.rev
 ),
 
+base_with_po AS (
+    SELECT
+        b.*,
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN LOWER(b.lot_status) <> 'canceled'
+                    THEN COALESCE(b.lot_po_qty, 0)
+                    ELSE 0
+                END
+            ) OVER (PARTITION BY b.po_line_id),
+            0
+        ) AS po_qty_total
+    FROM base b
+),
 -- =========================
 -- last traveler per lot
 -- =========================
@@ -129,6 +147,7 @@ icar_parts AS (
     SELECT DISTINCT part_no
     FROM icars
 )
+
 SELECT
     b.*,
 
@@ -146,53 +165,76 @@ SELECT
     ls.step_status,
 
     -- =========================
-    -- PO aggregation
-    -- =========================
-    COALESCE(
-        SUM(b.lot_shipped_qty)
-        FILTER (WHERE b.lot_status <> 'not_start')
-        OVER (PARTITION BY b.po_line_id),
-    0) AS po_shipped_total,
+-- PO SHIPPED TOTAL
+-- lot_shipped_qty ถูกกรอง shipped/completed ใน base แล้ว
+-- =========================
+COALESCE(
+    SUM(
+        CASE
+            WHEN LOWER(b.lot_status) IN ('shipped', 'completed')
+            THEN b.lot_shipped_qty
+            ELSE 0
+        END
+    ) OVER (PARTITION BY b.po_line_id),
+    0
+) AS po_shipped_total,
 
-    CASE 
-        WHEN b.lot_status = 'not_start' THEN
-            b.po_qty_total
-            - COALESCE(
-                SUM(b.lot_shipped_qty)
-                FILTER (WHERE b.lot_status <> 'not_start')
-                OVER (PARTITION BY b.po_line_id),0)
-        ELSE 0
-    END AS po_remaining_qty,
+-- =========================
+-- PO REMAINING
+-- =========================
+(
+    COALESCE(b.po_qty_total, 0)
+    -
+    COALESCE(
+        SUM(
+            CASE
+                WHEN LOWER(b.lot_status) IN ('shipped', 'completed')
+                THEN b.lot_shipped_qty
+                ELSE 0
+            END
+        ) OVER (PARTITION BY b.po_line_id),
+        0
+    )
+) AS po_remaining_qty,
 
     -- =========================
     -- shipment status
     -- =========================
     CASE
-        WHEN COALESCE(
-            SUM(b.lot_shipped_qty)
-            FILTER (WHERE b.lot_status <> 'not_start')
-            OVER (PARTITION BY b.po_line_id),
-        0) = 0
-            THEN 'Not Shipped'
+    WHEN COALESCE(b.po_qty_total, 0) = 0
+    THEN 'Invalid'
 
-        WHEN COALESCE(
+    WHEN (
+        COALESCE(b.po_qty_total, 0)
+        -
+        COALESCE(
             SUM(b.lot_shipped_qty)
-            FILTER (WHERE b.lot_status <> 'not_start')
             OVER (PARTITION BY b.po_line_id),
-        0) < b.po_qty_total
-            THEN 'Partially Shipped'
+            0
+        )
+    ) < 0
+    THEN 'Overshipped'
 
-        WHEN COALESCE(
-            SUM(b.lot_shipped_qty)
-            FILTER (WHERE b.lot_status <> 'not_start')
-            OVER (PARTITION BY b.po_line_id),
-        0) = b.po_qty_total
-            THEN 'Fully Shipped'
+    WHEN COALESCE(
+        SUM(b.lot_shipped_qty)
+        OVER (PARTITION BY b.po_line_id),
+        0
+    ) = 0
+    THEN 'Not Shipped'
 
-        ELSE 'Overshipped'
-        
-      
-    END AS lot_shipment_status,
+    WHEN (
+        COALESCE(b.po_qty_total, 0)
+        -
+       COALESCE(
+    SUM(b.lot_shipped_qty)
+    OVER (PARTITION BY b.po_line_id),
+    0
+)
+    ) = 0
+    THEN 'Fully Shipped'
+
+    ELSE 'Partially Shipped'
+END AS lot_shipment_status,
  CASE
     WHEN ep.part_no IS NOT NULL
     THEN 'Y'
@@ -209,9 +251,12 @@ END AS icar,
     -- days calculation
     -- =========================
     (b.po_line_due_date::date - CURRENT_DATE) AS po_days_left,
-    (b.lot_po_duedate::date - CURRENT_DATE) AS lot_po_days_left
 
-FROM base b
+(b.lot_po_duedate::date - CURRENT_DATE) AS lot_po_days_left,
+
+pl_fair.fair_note AS fair_note
+
+FROM base_with_po b
 
 LEFT JOIN icar_parts ip
     ON ip.part_no = b.part_no
@@ -228,4 +273,7 @@ LEFT JOIN last_step ls
     ON ls.traveler_id = lt.traveler_id
 
 LEFT JOIN step_totals st
-    ON st.step_id = ls.step_id;
+    ON st.step_id = ls.step_id
+
+LEFT JOIN production_lots pl_fair
+    ON pl_fair.id = b.lot_id;

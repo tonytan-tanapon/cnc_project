@@ -37,10 +37,10 @@ from sqlalchemy import (
 router = APIRouter(prefix="/travelers", tags=["travelers"])
 
 # ---------- Schemas ----------
-
 class CopyLotRequest(BaseModel):
     from_lot_no: str
     from_lot_qty: int
+    from_lot_date: date
 
 class ShopTravelerCreate(BaseModel):
     traveler_no: Optional[str] = None
@@ -637,7 +637,7 @@ def copy_from_lot(
         db.add(
             ShopTravelerStepLog(
                 step_id=step.id,
-                work_date=date.today(),
+                work_date=payload.from_lot_date,
                 qty_accept=payload.from_lot_qty,
                 qty_reject=0,
                 qty_rework=0

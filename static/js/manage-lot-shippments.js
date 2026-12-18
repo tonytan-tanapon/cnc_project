@@ -566,7 +566,11 @@ function initShipmentTable() {
 
           // ✅ Default = today ถ้า server ไม่ได้ส่งมา
           if (!v) {
-            v = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+            const v = cell.getValue();
+
+            if (!v) {
+              return "";
+            } // YYYY-MM-DD
           }
 
           const d = new Date(v);

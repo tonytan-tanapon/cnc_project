@@ -280,7 +280,7 @@ function ensureHeaderButtons() {
     btnHdrSave,
     btnHdrCancel,
     btnGetQR,
-  
+
     compositeBox
   );
 
@@ -634,32 +634,71 @@ function initHeaderAutocomplete() {
 }
 
 /* ---------- Traveler IO ---------- */
-async function setLotStatus(status = "in_process") {
+
+async function setLotStatus(
+  status = "in_process",
+  selectedDate = null
+) {
   if (!lotId) return;
 
   const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const yy = String(now.getFullYear()).slice(-2);
 
-  const noteLabel = status === "completed" ? "From lot Completed" : "ST issue";
+  let mm = String(now.getMonth() + 1).padStart(2, "0");
+  let dd = String(now.getDate()).padStart(2, "0");
+  let yy = String(now.getFullYear()).slice(-2);
+
+  // Use selected date if provided
+  if (selectedDate) {
+    const [year, month, day] = selectedDate.split("-");
+
+    mm = month;
+    dd = day;
+    yy = year.slice(-2);
+  }
+
+  const noteLabel =
+    status === "completed"
+      ? "From lot Completed"
+      : "ST issue";
+
   const newNote = `${mm}/${dd}/${yy} ${noteLabel}`;
+
   const oldNote = $("notes").value.trim();
-  const note = oldNote ? `${oldNote}\n${newNote}` : newNote;
+
+  const note = oldNote
+    ? `${oldNote}\n${newNote}`
+    : newNote;
+
+  const payload = { status, note };
+
+  if (status === "completed" && selectedDate) {
+    payload.created_at = selectedDate;
+    payload.lot_due_date = selectedDate;
+  }
 
   await jfetch(`/lots/${lotId}`, {
     method: "PUT",
-    body: JSON.stringify({ status, note })
+    body: JSON.stringify(payload)
   });
 
-  $("status").value = status;
-  $("notes").value = note;
+  if (status === "completed" && selectedDate) {
+    $("created_at").value = selectedDate;
+    $("lot_due_date").value = selectedDate;
+
+    checkDueDate();
+  }
 
   if (originalLot?.all) {
     originalLot.all.status = status;
     originalLot.all.note = note;
+
+    if (status === "completed" && selectedDate) {
+      originalLot.all.created_at = selectedDate;
+      originalLot.all.lot_due_date = selectedDate;
+    }
   }
 }
+
 async function fillTraveler(t) {
 
   console.log("🔥 fillTraveler called", t);
@@ -3808,6 +3847,14 @@ async function handleImportFile(e) {
 const dirtyRows = new Map();
 /* ---------- Boot ---------- */
 document.addEventListener("DOMContentLoaded", async () => {
+
+  const today = new Date();
+
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+
+  $("fromLotDate").value = `${yyyy}-${mm}-${dd}`;
   await loadMasterData();
   initTopbar();
   ensureHeaderButtons();
@@ -3829,7 +3876,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // $("btnDrawing").addEventListener("click", downloadDrawingBatch);
   // $("btnTraveler").addEventListener("click", downloadTravelerBatch);
   // $("btnInspection").addEventListener("click", downloadInspectionBatch);
- $("btnDrawing").addEventListener("click", previewDrawing);
+  $("btnDrawing").addEventListener("click", previewDrawing);
   $("btnExportTraveler").addEventListener("click", exportTraveler);
   $("btnExportTravelerBlank").addEventListener("click", exportTravelerBlank);
 
@@ -3906,11 +3953,18 @@ document.addEventListener("DOMContentLoaded", async () => {
           ?.trim();
 
       if (!fromLotQTY) {
-
         toast("Enter from lot quantity", false);
-
         return;
       }
+
+      const fromLotDate = $("fromLotDate")?.value;
+
+      if (!fromLotDate) {
+        toast("Select from lot date", false);
+        return;
+      }
+
+      console.log("Selected date:", fromLotDate);
 
 
       if (
@@ -3932,7 +3986,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             body: JSON.stringify({
               from_lot_no: fromLot,
-              from_lot_qty: Number(fromLotQTY)
+              from_lot_qty: Number(fromLotQTY),
+              from_lot_date: fromLotDate
             })
           }
         );
@@ -3950,7 +4005,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           originalLot.all.from_lot_qty = copiedQty;
         }
 
-        await setLotStatus("completed");
+        await setLotStatus("completed", fromLotDate);
         toast("Steps copied");
         await reloadSteps();
         // await setLotStatus("completed");
