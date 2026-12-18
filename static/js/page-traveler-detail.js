@@ -263,6 +263,28 @@ function ensureHeaderButtons() {
   btnGetQR.textContent = "🔳 Get QR";
   btnGetQR.onclick = showTravelerQR;
 
+  const btnDocuments = document.createElement("button");
+  btnDocuments.type = "button";
+  btnDocuments.className = "btn-mini";
+  btnDocuments.textContent = "📂 Documents";
+  btnDocuments.title = "Search documents by Lot No";
+
+  btnDocuments.onclick = () => {
+
+    const lotNo = $("lot_no")?.value.trim();
+
+    if (!lotNo) {
+      toast("Missing Lot No", false);
+      return;
+    }
+
+    const url =
+      `/static/documents_admin.html?q=${encodeURIComponent(lotNo)}`;
+
+    window.open(url, "_blank", "noopener,noreferrer");
+
+  };
+
 
   const compositeBox = document.createElement("div");
 
@@ -280,7 +302,7 @@ function ensureHeaderButtons() {
     btnHdrSave,
     btnHdrCancel,
     btnGetQR,
-
+    btnDocuments,
     compositeBox
   );
 
