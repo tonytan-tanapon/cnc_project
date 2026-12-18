@@ -19,6 +19,7 @@ const DOCUMENT_TYPES = {
     drawing: "Drawing",
     lot_open: "Lot Open",
     lot_closed: "Lot Closed",
+    blueprint: "Blueprint",
 };
 
 
@@ -36,8 +37,134 @@ let exactFilters = {
     part_number: urlParams.get("part_number") || "",
     revision: urlParams.get("revision") || "",
 };
+async function copyFilePath(filePath) {
 
+    if (!filePath) return;
 
+    // Modern clipboard API
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(filePath);
+        return;
+    }
+
+    // Fallback for local HTTP server
+    const textarea = document.createElement("textarea");
+
+    textarea.value = filePath;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+
+    document.body.appendChild(textarea);
+
+    textarea.select();
+
+    try {
+        if (!document.execCommand("copy")) {
+            throw new Error("Copy failed");
+        }
+    } finally {
+        textarea.remove();
+    }
+}
+function filePathFormatter(cell) {
+
+    const fullPath = cell.getValue() || "";
+
+    // Remove filename
+    const folderPath = fullPath.replace(/[\\/][^\\/]+$/, "");
+
+    // Convert server path to client path
+    const filePath = folderPath.replace(
+        /^Z:\\Topnotch Group\\/i,
+        "Z:\\"
+    );
+
+    const container = document.createElement("div");
+
+    container.style.display = "flex";
+    container.style.alignItems = "flex-start";
+    container.style.gap = "6px";
+    container.style.width = "100%";
+
+    // File path text
+    const text = document.createElement("span");
+
+    text.textContent = filePath;
+
+    text.style.flex = "1";
+    text.style.minWidth = "0";
+    text.style.whiteSpace = "normal";
+    text.style.overflowWrap = "anywhere";
+    text.style.wordBreak = "break-word";
+    text.style.lineHeight = "20px";
+    text.style.userSelect = "text";
+
+    container.appendChild(text);
+
+    if (!filePath) return container;
+
+    // Copy icon
+    const copyBtn = document.createElement("button");
+
+    copyBtn.type = "button";
+    copyBtn.title = "Copy file path";
+    copyBtn.setAttribute("aria-label", "Copy file path");
+
+    const copyIcon = `
+        <svg width="16" height="16" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="8" y="8" width="12" height="12" rx="2"/>
+            <path d="M16 8V6a2 2 0 0 0-2-2H6
+                     a2 2 0 0 0-2 2v8
+                     a2 2 0 0 0 2 2h2"/>
+        </svg>
+    `;
+
+    copyBtn.innerHTML = copyIcon;
+
+    copyBtn.style.flexShrink = "0";
+    copyBtn.style.border = "none";
+    copyBtn.style.background = "transparent";
+    copyBtn.style.cursor = "pointer";
+    copyBtn.style.color = "#2563eb";
+    copyBtn.style.padding = "2px 4px";
+
+    copyBtn.addEventListener("click", async (event) => {
+
+        event.stopPropagation();
+
+        try {
+
+            await copyFilePath(filePath);
+
+            copyBtn.textContent = "✓";
+            copyBtn.style.color = "#16a34a";
+            copyBtn.title = "Copied!";
+
+            setTimeout(() => {
+                copyBtn.innerHTML = copyIcon;
+                copyBtn.style.color = "#2563eb";
+                copyBtn.title = "Copy file path";
+            }, 1500);
+
+        } catch (error) {
+
+            console.error("Copy failed:", error);
+            alert("Unable to copy file path.");
+
+        }
+    });
+
+    copyBtn.addEventListener("dblclick", (event) => {
+        event.stopPropagation();
+    });
+
+    container.appendChild(copyBtn);
+
+    return container;
+}
 // ==================================================
 // API REQUEST
 // ==================================================
@@ -323,49 +450,77 @@ function actionFormatter(cell) {
     const container = document.createElement("div");
 
     container.style.display = "flex";
-    container.style.gap = "4px";
+    container.style.gap = "6px";
+    container.style.justifyContent = "center";
+    container.style.alignItems = "center";
 
-    // Preview Button
+    function createIconButton(title, svg, color, action) {
 
-    const previewBtn = document.createElement("button");
+        const btn = document.createElement("button");
 
-    previewBtn.type = "button";
-    previewBtn.className = "doc-action-btn";
-    previewBtn.textContent = "Preview";
-    previewBtn.title = "Preview PDF";
+        btn.type = "button";
+        btn.title = title;
+        btn.setAttribute("aria-label", title);
+        btn.innerHTML = svg;
 
-    previewBtn.addEventListener("click", (event) => {
+        btn.style.display = "inline-flex";
+        btn.style.alignItems = "center";
+        btn.style.justifyContent = "center";
+        btn.style.width = "30px";
+        btn.style.height = "28px";
+        btn.style.padding = "4px";
+        btn.style.border = "1px solid #ddd";
+        btn.style.borderRadius = "4px";
+        btn.style.background = "transparent";
+        btn.style.color = color;
+        btn.style.cursor = "pointer";
 
-        event.stopPropagation();
+        btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            action(data);
+        });
 
-        previewDocument(data);
+        btn.addEventListener("dblclick", (event) => {
+            event.stopPropagation();
+        });
 
-    });
+        return btn;
+    }
 
+    // Preview icon
+    const previewBtn = createIconButton(
+        "Preview PDF",
+        `<svg width="18" height="18" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7
+                     -3.6 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>`,
+        "#2563eb",
+        previewDocument
+    );
 
-    // Download Button
-
-    const downloadBtn = document.createElement("button");
-
-    downloadBtn.type = "button";
-    downloadBtn.className = "doc-action-btn";
-    downloadBtn.textContent = "Download";
-    downloadBtn.title = "Download PDF";
-
-    downloadBtn.addEventListener("click", (event) => {
-
-        event.stopPropagation();
-
-        downloadDocument(data);
-
-    });
+    // Download icon
+    const downloadBtn = createIconButton(
+        "Download PDF",
+        `<svg width="18" height="18" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M4 16v5h16v-5"/>
+        </svg>`,
+        "#16a34a",
+        downloadDocument
+    );
 
     container.appendChild(previewBtn);
     container.appendChild(downloadBtn);
 
     return container;
-
 }
+
 function multilineFormatter(cell) {
     const value = cell.getValue();
 
@@ -514,7 +669,7 @@ function createTable() {
         layout: "fitData",
         responsiveLayout: false,
 
-        height: "calc(100vh - 180px)",
+       height: "calc(100vh - 280px)",
 
         index: "id",
 
@@ -600,14 +755,14 @@ function createTable() {
             //     field: "id",
             //     width: 75,
             //     hozAlign: "center",
-            //     headerSort: false,
+            //     headerSort: true,
             // },
 
             {
                 title: "Document Type",
                 field: "document_type",
                 width: 190,
-                headerSort: false,
+                headerSort: true,
 
                 formatter: function (cell) {
 
@@ -624,26 +779,64 @@ function createTable() {
             },
 
             {
-                title: "PO No",
+                title: "PO",
                 field: "po_number",
-                width: 120,
-                headerSort: false,
+                width: 80,
+                headerSort: true,
                 formatter: "plaintext",
             },
+            // {
+            //     title: "File Name",
+            //     field: "file_name",
+            //     minWidth: 250,
+            //     widthGrow: 3,
+            //     variableHeight: true,
+            //     formatter: "plaintext",
+            //     headerSort: true,
 
+            //     cellClick: function (event, cell) {
+
+            //         previewDocument(
+            //             cell.getRow().getData()
+            //         );
+
+            //     },
+            // },
+
+            {
+    title: "File Name",
+    field: "file_name",
+    width: 300,
+    variableHeight: true,
+    formatter: "plaintext",
+    headerSort: true,
+    tooltip: true,
+},
+            {
+                title: "Actions",
+                width: 95,
+                headerSort: true,
+                headerHozAlign: "center",
+                hozAlign: "center",
+                formatter: actionFormatter,
+            },
             {
                 title: "Lot No",
                 field: "lot_number",
                 width: 130,
-                headerSort: false,
+                headerSort: true,
                 variableHeight: true,
                 formatter: lotLinkFormatter,
             },
+
+
+
+
             {
                 title: "Part No",
                 field: "part_number",
                 width: 160,
-                headerSort: false,
+                headerSort: true,
                 variableHeight: true,
                 formatter: multilineFormatter,
             },
@@ -653,49 +846,41 @@ function createTable() {
                 field: "revision",
                 width: 65,
                 hozAlign: "center",
-                headerSort: false,
+                headerSort: true,
                 variableHeight: true,
                 formatter: multilineFormatter,
             },
 
-            {
-                title: "Customer PO",
-                field: "customer_po",
-                width: 140,
-                headerSort: false,
-                variableHeight: true,
-                formatter: multilineFormatter,
-            },
+            // {
+            //     title: "PO",
+            //     field: "customer_po",
+            //     width: 140,
+            //     headerSort: true,
+            //     variableHeight: true,
+            //     formatter: multilineFormatter,
+            // },
 
             {
                 title: "Customer",
                 field: "customer_code",
                 width: 120,
-                headerSort: false,
+                headerSort: true,
                 variableHeight: true,
                 formatter: multilineFormatter,
             },
 
 
 
+
             {
-                title: "File Name",
-                field: "file_name",
-                minWidth: 250,
-                widthGrow: 3,
+                title: "File Path",
+                field: "file_path",
+                width: 350,
                 variableHeight: true,
-                formatter: "plaintext",
-                headerSort: false,
-
-                cellClick: function (event, cell) {
-
-                    previewDocument(
-                        cell.getRow().getData()
-                    );
-
-                },
+                formatter: filePathFormatter,
+                headerSort: true,
+                tooltip: true,
             },
-
 
 
             {
@@ -703,7 +888,7 @@ function createTable() {
                 field: "modified_at",
                 width: 110,
                 hozAlign: "center",
-                headerSort: false,
+                headerSort: true,
 
                 formatter: function (cell) {
 
@@ -717,33 +902,66 @@ function createTable() {
             {
                 title: "Note",
                 field: "note",
-                minWidth: 150,
+                width: 200,
                 variableHeight: true,
-                formatter: "plaintext",
+                formatter: multilineFormatter,
+                editor: "textarea",
                 headerSort: false,
+                editable: true,
             },
 
-            {
-                title: "Actions",
-                width: 185,
-                headerSort: false,
-                hozAlign: "center",
-                formatter: actionFormatter,
-            },
 
         ],
 
     });
 
+    // Automatically save edited notes
 
+    table.on("cellEdited", async function (cell) {
+
+        if (cell.getField() !== "note") return;
+
+        const data = cell.getRow().getData();
+        const oldValue = cell.getOldValue();
+
+        try {
+
+            await jfetch(`${API_URL}/${data.id}/note`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    note: cell.getValue() ?? ""
+                })
+            });
+
+            console.log("Note saved:", data.id);
+
+        } catch (error) {
+
+            console.error("Failed to save note:", error);
+
+            cell.restoreOldValue();
+
+            alert("Failed to save note.");
+
+        }
+
+    });
     // Double-click row to preview
 
     table.on("rowDblClick", function (event, row) {
 
+        const cell = event.target.closest(".tabulator-cell");
+
+        if (cell?.getAttribute("tabulator-field") === "note") {
+            return;
+        }
+
         previewDocument(row.getData());
 
     });
-
 
     table.on("dataLoadError", function (error) {
 

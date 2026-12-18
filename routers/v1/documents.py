@@ -1,5 +1,7 @@
+import os
 from pathlib import Path
 from typing import Optional
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -35,7 +37,8 @@ ALLOWED_ROOTS = [
     Path(r"Z:\Topnotch Group\Public"),
     Path(r"Z:\Public\Drawings"),
 ]
-
+class DocumentNoteUpdate(BaseModel):
+    note: Optional[str] = None
 
 # ==================================================
 # SERIALIZE DOCUMENT
@@ -237,7 +240,45 @@ def load_document_relations(db, document_ids):
 
     return result
 
+# ==================================================
+# RECOVER ORIGINAL WINDOWS PATH
+# ==================================================
 
+def get_original_path(file_path):
+
+    if not file_path:
+        return file_path
+
+    try:
+
+        path = Path(os.path.abspath(file_path))
+
+        current = Path(path.anchor.upper())
+
+        for part in path.parts[1:]:
+
+            with os.scandir(current) as entries:
+
+                actual_name = next(
+                    (
+                        entry.name
+                        for entry in entries
+                        if os.path.normcase(entry.name)
+                        == os.path.normcase(part)
+                    ),
+                    None
+                )
+
+            if actual_name is None:
+                return file_path
+
+            current = current / actual_name
+
+        return str(current)
+
+    except OSError:
+
+        return file_path
 # ==================================================
 # SERIALIZE DOCUMENT
 # ==================================================
@@ -293,6 +334,8 @@ def serialize_document(document, relations=None):
         "relations": relations,
 
         "file_name": document.file_name,
+        "file_path": get_original_path(document.file_path),
+
 
         "file_size": document.file_size,
 
@@ -693,7 +736,34 @@ def get_document(
         relation_map.get(document.id, [])
     )
 
+# ==================================================
+# UPDATE DOCUMENT NOTE
+# ==================================================
 
+@router.patch("/{document_id}/note")
+def update_document_note(
+    document_id: int,
+    payload: DocumentNoteUpdate,
+    db: Session = Depends(get_db)
+):
+
+    document = db.get(Document, document_id)
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    document.note = payload.note
+
+    db.commit()
+    db.refresh(document)
+
+    return {
+        "id": document.id,
+        "note": document.note
+    }
 # ==================================================
 # PREVIEW PDF
 # ==================================================

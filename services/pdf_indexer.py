@@ -66,6 +66,11 @@ DOCUMENT_FOLDERS = {
     "lot_closed": [
         r"Z:\Topnotch Group\Public\AS9100\Shop Traveler\Shop Traveler Scan",
     ],
+    "blueprint": [
+        r"Z:\Topnotch Group\Public\Blue Print"
+    ],
+
+
 }
 
 BATCH_SIZE = 500
@@ -113,6 +118,13 @@ def get_document_metadata(file_path, document_type):
         if not file.is_file():
             return None
 
+        # Recover the original filename from the directory
+        with os.scandir(file.parent) as entries:
+            for entry in entries:
+                if os.path.normcase(entry.name) == os.path.normcase(file.name):
+                    file = Path(entry.path)
+                    break
+
         stat = file.stat()
 
         return {
@@ -130,7 +142,6 @@ def get_document_metadata(file_path, document_type):
         print("File disappeared:", file_path)
 
         return None
-
 
 # ==================================================
 # SCAN PDF FILES

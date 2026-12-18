@@ -51,14 +51,15 @@ def parse_filename(file_name, document_type=None):
     }
 
     field_mapping = {
-        "supplier_po": "po_number",
-        "supplier_cert": "po_number",
-        "material_cert": "po_number",
-        "cofc": "lot_number",
-        "drawing": "part_number",
-        "lot_open": "lot_number",
-        "lot_closed": "lot_number",
-    }
+    "supplier_po": "po_number",
+    "supplier_cert": "po_number",
+    "material_cert": "po_number",
+    "cofc": "lot_number",
+    "drawing": "part_number",
+    "lot_open": "lot_number",
+    "lot_closed": "lot_number",
+    "blueprint": "part_number",
+}
 
     field = field_mapping.get(document_type)
 
