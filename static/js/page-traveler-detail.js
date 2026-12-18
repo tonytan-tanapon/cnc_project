@@ -643,18 +643,9 @@ async function setLotStatus(
 
   const now = new Date();
 
-  let mm = String(now.getMonth() + 1).padStart(2, "0");
-  let dd = String(now.getDate()).padStart(2, "0");
-  let yy = String(now.getFullYear()).slice(-2);
-
-  // Use selected date if provided
-  if (selectedDate) {
-    const [year, month, day] = selectedDate.split("-");
-
-    mm = month;
-    dd = day;
-    yy = year.slice(-2);
-  }
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const yy = String(now.getFullYear()).slice(-2);
 
   const noteLabel =
     status === "completed"
