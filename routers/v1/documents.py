@@ -8,8 +8,14 @@ from fastapi.responses import FileResponse
 
 from sqlalchemy import select, or_, and_, func, union
 from sqlalchemy.orm import Session
-
+from datetime import datetime
 from database import get_db
+
+import fitz
+import shutil
+import os
+
+from tempfile import NamedTemporaryFile
 from models import (
     Document,
     ShopTravelerStep,
@@ -39,7 +45,8 @@ ALLOWED_ROOTS = [
 ]
 class DocumentNoteUpdate(BaseModel):
     note: Optional[str] = None
-
+class DocumentCompletedUpdate(BaseModel):
+    completed_at: Optional[datetime] = None
 # ==================================================
 # SERIALIZE DOCUMENT
 # ==================================================
@@ -344,6 +351,11 @@ def serialize_document(document, relations=None):
         "indexed_at": document.indexed_at,
 
         "note": document.note,
+        "completed_at": (
+        document.completed_at.isoformat()
+        if document.completed_at
+        else None
+    ),
 
         "preview_url": (
             f"/api/v1/documents/{document.id}/preview"
@@ -459,6 +471,8 @@ def get_documents(
     customer: Optional[str] = None,
 
     customer_po: Optional[str] = None,
+
+    sorters: Optional[str] = None,
 
     page: int = Query(default=1, ge=1),
 
@@ -651,11 +665,79 @@ def get_documents(
     # PAGINATION
     # --------------------------------------------------
 
+    # --------------------------------------------------
+    # SERVER-SIDE SORTING
+    # --------------------------------------------------
+
+    allowed_sort_columns = {
+        "id": Document.id,
+        "document_type": Document.document_type,
+        "po_number": Document.po_number,
+        "lot_number": Document.lot_number,
+        "part_number": Document.part_number,
+        "revision": Document.revision,
+        "file_name": Document.file_name,
+        "file_path": Document.file_path,
+        "file_size": Document.file_size,
+        "created_at": Document.created_at,
+        "modified_at": Document.modified_at,
+        "indexed_at": Document.indexed_at,
+        "completed_at": Document.completed_at,
+        "note": Document.note,
+        "updated_at": Document.updated_at,
+    }
+
+    order_clauses = []
+
+    if sorters:
+        try:
+            sort_list = json.loads(sorters)
+
+            if not isinstance(sort_list, list):
+                raise ValueError("Invalid sorters")
+
+            for sorter in sort_list:
+
+                if not isinstance(sorter, dict):
+                    continue
+
+                field = sorter.get("field")
+                direction = sorter.get("dir", "asc")
+
+                column = allowed_sort_columns.get(field)
+
+                if column is None:
+                    continue
+
+                if direction == "desc":
+                    order_clauses.append(
+                        column.desc().nulls_last()
+                    )
+
+                elif direction == "asc":
+                    order_clauses.append(
+                        column.asc().nulls_last()
+                    )
+
+        except (ValueError, TypeError):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid sorting parameters"
+            )
+
+    # Default sorting and stable pagination
+    order_clauses.append(Document.id.desc())
+
+    stmt = stmt.order_by(*order_clauses)
+
+    # --------------------------------------------------
+    # PAGINATION
+    # --------------------------------------------------
+
     offset = (page - 1) * size
 
     stmt = (
         stmt
-        .order_by(Document.id.desc())
         .offset(offset)
         .limit(size)
     )
@@ -764,6 +846,191 @@ def update_document_note(
         "id": document.id,
         "note": document.note
     }
+
+
+# ==================================================
+# UPDATE DOCUMENT COMPLETED DATE
+# ==================================================
+
+@router.patch("/{document_id}/completed")
+def update_document_completed(
+    document_id: int,
+    payload: DocumentCompletedUpdate,
+    db: Session = Depends(get_db)
+):
+
+    document = db.get(Document, document_id)
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    document.completed_at = payload.completed_at
+
+    db.commit()
+    db.refresh(document)
+
+    return {
+        "id": document.id,
+        "completed_at": document.completed_at
+    }
+
+
+# ==================================================
+# STAMP COMPLETED DATE ON PDF
+# ==================================================
+
+@router.post("/{document_id}/stamp-completed")
+def stamp_document_completed(
+    document_id: int,
+    db: Session = Depends(get_db),
+):
+
+    document = db.get(Document, document_id)
+
+    if not document:
+        raise HTTPException(404, "Document not found")
+
+    if not document.completed_at:
+        raise HTTPException(
+            400,
+            "Please select Completed Date first"
+        )
+
+    file_path = get_safe_file_path(document)
+
+    stamp_text = (
+        f"Completed "
+        f"{document.completed_at.strftime('%b %d, %Y')}"
+    )
+
+    temp_path = None
+
+    try:
+
+        with fitz.open(str(file_path)) as doc:
+
+            if doc.needs_pass:
+                raise HTTPException(
+                    400, "PDF is password protected"
+                )
+
+            if doc.get_sigflags() > 0:
+                raise HTTPException(
+                    400, "PDF may contain digital signatures"
+                )
+
+            if len(doc) == 0:
+                raise HTTPException(400, "PDF has no pages")
+
+            page = doc[0]
+
+            # ======================================
+            # REMOVE PREVIOUS COMPLETED STAMP
+            # ======================================
+
+            for annot in list(page.annots() or []):
+
+                if annot.info.get("subject") == "TQW_COMPLETED":
+                    page.delete_annot(annot)
+
+            # ======================================
+            # STAMP POSITION
+            # ======================================
+
+            width = page.cropbox.width
+            stamp_width = 200
+
+            rect = fitz.Rect(
+                (width - stamp_width) / 2,
+                80,
+                (width + stamp_width) / 2,
+                110
+)
+
+            # ======================================
+            # ADD COMPLETED STAMP
+            # ======================================
+
+            annot = page.add_freetext_annot(
+                rect,
+                stamp_text,
+                fontsize=14,
+                fontname="Helv",
+                text_color=(0, 0, 1),
+            )
+
+            annot.set_info(
+                title="TQW",
+                subject="TQW_COMPLETED"
+            )
+
+            annot.set_flags(fitz.PDF_ANNOT_IS_PRINT)
+            annot.update()
+
+            # ======================================
+            # SAVE TEMPORARY PDF
+            # ======================================
+
+            with NamedTemporaryFile(
+                suffix=".tmp",
+                dir=file_path.parent,
+                delete=False
+            ) as tmp:
+                temp_path = Path(tmp.name)
+
+            doc.save(
+                str(temp_path),
+                garbage=4,
+                deflate=True
+            )
+
+        # ======================================
+        # BACKUP ORIGINAL PDF
+        # ======================================
+
+        backup_path = file_path.with_suffix(".pdf.bak")
+
+        if not backup_path.exists():
+            shutil.copy2(file_path, backup_path)
+
+        # ======================================
+        # REPLACE ORIGINAL PDF
+        # ======================================
+
+        os.replace(temp_path, file_path)
+
+        return {
+            "success": True,
+            "id": document.id,
+            "completed_at": document.completed_at,
+            "stamp_text": stamp_text,
+        }
+
+    except HTTPException:
+        raise
+
+    except PermissionError:
+        raise HTTPException(
+            409,
+            "PDF is locked or permission denied"
+        )
+
+    except Exception as error:
+        print("Stamp error:", error)
+
+        raise HTTPException(
+            500,
+            "Unable to stamp PDF"
+        )
+
+    finally:
+
+        if temp_path and temp_path.exists():
+            temp_path.unlink()
+
 # ==================================================
 # PREVIEW PDF
 # ==================================================

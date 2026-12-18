@@ -13,6 +13,7 @@ from utils.step_utils import calculate_step_status
 from decimal import Decimal
 from services.lot_service import update_completed_qty
 from services.inventory_service import rebuild_inventory
+from services.document_service import sync_supplier_po_completed
 
 router = APIRouter(prefix="/step-logs", tags=["step-logs"])
 
@@ -574,6 +575,13 @@ def create_step_log(
                 "material_qty"
             )
 
+            # Sync Supplier PO completed date
+            sync_supplier_po_completed(
+                db,
+                existing.supplier_po,
+                existing.work_date,
+            )
+
             db.commit()
 
             db.refresh(existing)
@@ -674,6 +682,13 @@ def create_step_log(
         )
 
         db.add(log)
+
+        # Sync Supplier PO completed date
+        sync_supplier_po_completed(
+            db,
+            log.supplier_po,
+            log.work_date,
+        )
 
         db.commit()
 
@@ -1018,6 +1033,30 @@ def update_log(
         #         if not log.supplier_po:
 
         #             log.supplier_po = "-"
+
+                # =========================
+        # SYNC SUPPLIER PO DOCUMENTS
+        # =========================
+
+        if "supplier_po" in payload or "work_date" in payload:
+
+            sync_supplier_po_completed(
+                db,
+                log.supplier_po,
+                log.work_date,
+            )
+
+                # =========================
+        # SYNC SUPPLIER PO DOCUMENTS
+        # =========================
+
+        if "supplier_po" in payload or "work_date" in payload:
+
+            sync_supplier_po_completed(
+                db,
+                log.supplier_po,
+                log.work_date,
+            )
 
         # =========================
         # SAVE

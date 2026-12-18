@@ -658,6 +658,172 @@ function lotLinkFormatter(cell) {
 
     return container;
 }
+
+function completedDateEditor(
+    cell,
+    onRendered,
+    success,
+    cancel
+) {
+    const input = document.createElement("input");
+
+    input.type = "date";
+    input.style.width = "100%";
+    input.style.boxSizing = "border-box";
+
+    const oldValue = cell.getValue()
+        ? String(cell.getValue()).substring(0, 10)
+        : "";
+
+    input.value = oldValue;
+
+    let finished = false;
+
+    function save() {
+        if (finished) return;
+        finished = true;
+
+        if (!input.validity.valid) {
+            cancel();
+            return;
+        }
+
+        if (input.value === oldValue) {
+            cancel();
+        } else {
+            success(input.value || null);
+        }
+    }
+
+    onRendered(() => {
+        input.focus();
+    });
+
+    // Save only when leaving the input
+    input.addEventListener("blur", save);
+
+    input.addEventListener("keydown", (event) => {
+
+        // Prevent Tabulator from intercepting date input
+        if (event.key !== "Tab") {
+            event.stopPropagation();
+        }
+
+        if (event.key === "Enter") {
+            event.preventDefault();
+            save();
+        }
+
+        if (event.key === "Escape") {
+            event.preventDefault();
+            finished = true;
+            cancel();
+        }
+    });
+
+    input.addEventListener("dblclick", (event) => {
+        event.stopPropagation();
+    });
+
+    return input;
+}
+
+function completedStampFormatter(cell) {
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.title = "Stamp Completed Date on PDF";
+
+    button.innerHTML = `
+        <svg width="18" height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round">
+
+            <path d="M5 22h14"/>
+            <path d="M19 17v-2a2 2 0 0 0-2-2
+                h-1a2 2 0 0 1-2-2V9
+                a3 3 0 1 0-4 0v2
+                a2 2 0 0 1-2 2H7
+                a2 2 0 0 0-2 2v2z"/>
+
+        </svg>
+    `;
+
+    button.style.width = "30px";
+    button.style.height = "28px";
+    button.style.border = "1px solid #ddd";
+    button.style.borderRadius = "4px";
+    button.style.background = "transparent";
+    button.style.color = "#16a34a";
+    button.style.cursor = "pointer";
+
+    button.disabled = !cell.getRow().getData().completed_at;
+
+    button.addEventListener("click", async (event) => {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const data = cell.getRow().getData();
+
+        if (!data.completed_at) {
+            alert("Please select Completed Date first.");
+            return;
+        }
+
+        const confirmed = confirm(
+            `Stamp Completed Date on PDF?\n\n` +
+            `${data.file_name}\n` +
+            `${String(data.completed_at).substring(0, 10)}`
+        );
+
+        if (!confirmed) return;
+
+        button.disabled = true;
+
+        try {
+
+            const result = await jfetch(
+                `${API_URL}/${data.id}/stamp-completed`,
+                {
+                    method: "POST"
+                }
+            );
+
+            // Preview updated PDF
+            previewDocument({
+                ...data,
+                preview_url:
+                    `${API_URL}/${data.id}/preview?t=${Date.now()}`
+            });
+
+            console.log("Stamped:", result.stamp_text);
+
+        } catch (error) {
+
+            console.error("Stamp failed:", error);
+
+            alert(`Stamp failed:\n${error.message}`);
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
+    });
+
+    button.addEventListener("dblclick", (event) => {
+        event.stopPropagation();
+    });
+
+    return button;
+}
 // ==================================================
 // CREATE TABULATOR TABLE
 // ==================================================
@@ -669,7 +835,7 @@ function createTable() {
         layout: "fitData",
         responsiveLayout: false,
 
-       height: "calc(100vh - 280px)",
+        height: "calc(100vh - 280px)",
 
         index: "id",
 
@@ -680,8 +846,8 @@ function createTable() {
         // ------------------------------------------
 
         pagination: true,
-
         paginationMode: "remote",
+        sortMode: "remote",
 
         paginationSize: 50,
 
@@ -804,14 +970,14 @@ function createTable() {
             // },
 
             {
-    title: "File Name",
-    field: "file_name",
-    width: 300,
-    variableHeight: true,
-    formatter: "plaintext",
-    headerSort: true,
-    tooltip: true,
-},
+                title: "File Name",
+                field: "file_name",
+                width: 200,
+                variableHeight: true,
+                formatter: "plaintext",
+                headerSort: true,
+                tooltip: true,
+            },
             {
                 title: "Actions",
                 width: 95,
@@ -835,7 +1001,7 @@ function createTable() {
             {
                 title: "Part No",
                 field: "part_number",
-                width: 160,
+                width: 120,
                 headerSort: true,
                 variableHeight: true,
                 formatter: multilineFormatter,
@@ -899,6 +1065,96 @@ function createTable() {
                 },
             },
 
+            // {
+            //     title: "Completed Date",
+            //     field: "completed_at",
+            //     width: 150,
+            //     hozAlign: "center",
+            //     headerHozAlign: "center",
+            //     headerSort: true,
+
+            //     editable: true,
+            //     editor: completedDateEditor,
+
+            //     formatter: function (cell) {
+            //         const value = cell.getValue();
+
+            //         if (!value) return "";
+
+            //         const [year, month, day] =
+            //             String(value).substring(0, 10).split("-");
+
+            //         return `${month}/${day}/${year}`;
+            //     },
+            // },
+
+            // {
+            //     title: "Stamp",
+            //     field: "completed_stamp",
+            //     width: 75,
+            //     hozAlign: "center",
+            //     headerHozAlign: "center",
+            //     headerSort: false,
+            //     formatter: completedStampFormatter,
+            // },
+
+            {
+                title: "Completed Date",
+                field: "completed_at",
+                width: 180,
+                hozAlign: "center",
+                headerHozAlign: "center",
+                headerSort: true,
+
+                editable: true,
+                editor: completedDateEditor,
+
+                formatter: function (cell) {
+
+                    const container = document.createElement("div");
+
+                    container.style.display = "flex";
+                    container.style.alignItems = "center";
+                    container.style.justifyContent = "space-between";
+                    container.style.gap = "8px";
+                    container.style.width = "100%";
+
+                    // Completed Date
+                    const dateText = document.createElement("span");
+
+                    dateText.style.flex = "1";
+                    dateText.style.cursor = "pointer";
+
+                    const value = cell.getValue();
+
+                    if (value) {
+
+                        const [year, month, day] =
+                            String(value).substring(0, 10).split("-");
+
+                        dateText.textContent = `${month}/${day}/${year}`;
+
+                    } else {
+
+                        dateText.textContent = "";
+
+                    }
+
+                    // Reuse existing Stamp button
+                    const stampButton = completedStampFormatter(cell);
+
+                    stampButton.style.flexShrink = "0";
+
+                    stampButton.addEventListener("mousedown", (event) => {
+                        event.stopPropagation();
+                    });
+
+                    container.appendChild(dateText);
+                    container.appendChild(stampButton);
+
+                    return container;
+                },
+            },
             {
                 title: "Note",
                 field: "note",
@@ -919,33 +1175,59 @@ function createTable() {
 
     table.on("cellEdited", async function (cell) {
 
-        if (cell.getField() !== "note") return;
-
+        const field = cell.getField();
         const data = cell.getRow().getData();
-        const oldValue = cell.getOldValue();
+        const value = cell.getValue();
+
+        let endpoint;
+        let payload;
+
+        if (field === "note") {
+
+            endpoint = "note";
+
+            payload = {
+                note: value ?? ""
+            };
+
+        } else if (field === "completed_at") {
+
+            endpoint = "completed";
+
+            payload = {
+                completed_at: value
+                    ? `${value.substring(0, 10)}T00:00:00`
+                    : null
+            };
+
+        } else {
+            return;
+        }
 
         try {
 
-            await jfetch(`${API_URL}/${data.id}/note`, {
+            await jfetch(`${API_URL}/${data.id}/${endpoint}`, {
                 method: "PATCH",
+
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    note: cell.getValue() ?? ""
-                })
+
+                body: JSON.stringify(payload)
             });
 
-            console.log("Note saved:", data.id);
+            console.log("Updated:", field, data.id);
+            if (field === "completed_at") {
+                cell.getRow().reformat();
+            }
 
         } catch (error) {
 
-            console.error("Failed to save note:", error);
+            console.error("Update failed:", error);
 
             cell.restoreOldValue();
 
-            alert("Failed to save note.");
-
+            alert(`Failed to update ${field}\n${error.message}`);
         }
 
     });
@@ -955,7 +1237,9 @@ function createTable() {
 
         const cell = event.target.closest(".tabulator-cell");
 
-        if (cell?.getAttribute("tabulator-field") === "note") {
+        const field = cell?.getAttribute("tabulator-field");
+
+        if (["note", "completed_at"].includes(field)) {
             return;
         }
 

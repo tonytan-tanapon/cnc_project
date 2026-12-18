@@ -2821,6 +2821,8 @@ class Document(Base):
     modified_at = Column(DateTime)
     indexed_at = Column(DateTime, server_default=func.now())
 
+    completed_at   = Column(DateTime, nullable=True)
+
     note = Column(Text, nullable=True)
 
         # File availability
