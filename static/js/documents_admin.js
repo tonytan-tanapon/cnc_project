@@ -969,23 +969,46 @@ function createTable() {
             //     },
             // },
 
-            {
-                title: "File Name",
-                field: "file_name",
-                width: 200,
-                variableHeight: true,
-                formatter: "plaintext",
-                headerSort: true,
-                tooltip: true,
-            },
-            {
-                title: "Actions",
-                width: 95,
-                headerSort: true,
-                headerHozAlign: "center",
-                hozAlign: "center",
-                formatter: actionFormatter,
-            },
+           {
+    title: "File Name",
+    field: "file_name",
+    width: 330,
+    variableHeight: true,
+    headerSort: true,
+    tooltip: true,
+
+    formatter: function (cell) {
+
+        const container = document.createElement("div");
+
+        container.style.display = "flex";
+        container.style.alignItems = "flex-start";
+        container.style.gap = "8px";
+        container.style.width = "100%";
+
+        // File name
+        const fileName = document.createElement("div");
+
+        fileName.textContent = cell.getValue() || "";
+
+        fileName.style.flex = "1";
+        fileName.style.minWidth = "0";
+        fileName.style.whiteSpace = "normal";
+        fileName.style.overflowWrap = "anywhere";
+        fileName.style.wordBreak = "break-word";
+        fileName.style.lineHeight = "1.4";
+
+        // Existing action buttons
+        const actions = actionFormatter(cell);
+
+        actions.style.flexShrink = "0";
+
+        container.appendChild(fileName);
+        container.appendChild(actions);
+
+        return container;
+    },
+},
             {
                 title: "Lot No",
                 field: "lot_number",
@@ -1099,9 +1122,9 @@ function createTable() {
             // },
 
             {
-                title: "Completed Date",
+                title: "Stamp Date",
                 field: "completed_at",
-                width: 180,
+                width: 150,
                 hozAlign: "center",
                 headerHozAlign: "center",
                 headerSort: true,
@@ -1158,7 +1181,7 @@ function createTable() {
             {
                 title: "Note",
                 field: "note",
-                width: 200,
+                width: 150,
                 variableHeight: true,
                 formatter: multilineFormatter,
                 editor: "textarea",
