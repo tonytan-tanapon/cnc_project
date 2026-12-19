@@ -16,7 +16,40 @@ let isSubmitting = false;
 
 let employees = [];
 let machines = [];
+function normalizeDate(value) {
+  value = String(value || "").trim();
 
+  if (!value) return "";
+
+  const match = value.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/
+  );
+
+  if (match) {
+    let [, month, day, year] = match;
+
+    if (year.length === 2) {
+      year = "20" + year;
+    }
+
+    value = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error("Invalid date. Use MM/DD/YY.");
+  }
+
+  const date = new Date(value + "T00:00:00Z");
+
+  if (
+    isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    throw new Error("Invalid date.");
+  }
+
+  return value;
+}
 function checkDueDate() {
 
   const releaseEl = $("created_at");
@@ -52,7 +85,26 @@ function checkDueDate() {
     );
   }
 }
+["created_at", "lot_due_date"].forEach((id) => {
+  const input = $(id);
 
+  if (!input) return;
+
+  input.addEventListener("blur", () => {
+    try {
+      input.value = normalizeDate(input.value);
+      input.setCustomValidity("");
+      checkDueDate();
+    } catch (error) {
+      input.setCustomValidity(error.message);
+      input.reportValidity();
+    }
+  });
+
+  input.addEventListener("input", () => {
+    input.setCustomValidity("");
+  });
+});
 // ผูก event
 $("created_at")?.addEventListener(
   "change",
@@ -501,13 +553,13 @@ async function saveLot() {
         $("lot_po_duedate")?.value
       ),
 
-      created_at: strOrNull(
+      created_at: normalizeDate(
         $("created_at")?.value
-      ),
+      ) || null,
 
-      lot_due_date: strOrNull(
+      lot_due_date: normalizeDate(
         $("lot_due_date")?.value
-      ),
+      ) || null,
     };
 
     console.log("UPDATE LOT ID =", currentLotId);
@@ -4242,3 +4294,5 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
 });
+
+
