@@ -349,6 +349,12 @@ def create_step_log(
 ):
     try:
 
+        # Normalize Supplier PO
+        if isinstance(payload.get("supplier_po"), str):
+            payload["supplier_po"] = (
+                payload["supplier_po"].strip() or None
+            )
+
         print("CREATE PAYLOAD:", payload)
 
         # =========================
@@ -954,6 +960,14 @@ def update_log(
 
             value = payload[field]
 
+            # Normalize Supplier PO
+            if field == "supplier_po" and isinstance(value, str):
+                value = value.strip() or None
+
+            # =====================
+            # TYPE FIXES
+            # =====================
+
             # =====================
             # TYPE FIXES
             # =====================
@@ -1046,18 +1060,7 @@ def update_log(
                 log.work_date,
             )
 
-                # =========================
-        # SYNC SUPPLIER PO DOCUMENTS
-        # =========================
-
-        if "supplier_po" in payload or "work_date" in payload:
-
-            sync_supplier_po_completed(
-                db,
-                log.supplier_po,
-                log.work_date,
-            )
-
+       
         # =========================
         # SAVE
         # =========================
